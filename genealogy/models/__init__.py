@@ -6,7 +6,6 @@
 
 from .audit import AuditLog
 from .enums import (
-    ChangeRequestStatusEnum,
     CollaboratorRoleEnum,
     EventTypeEnum,
     ExportFormatEnum,
@@ -16,19 +15,16 @@ from .enums import (
     ImportStatusEnum,
     PersonStatusEnum,
     RelationshipTypeEnum,
-    UserTierEnum,
 )
 from .events import LifeEvent
 from .export_import import ExportTask, ImportTask
 from .person import Person, PersonPhoto
 from .relationships import Relationship
 from .tree import Tree, TreeCollaborator
-from .users import ChangeRequest, PrivacySettings, UserProfile
+from .users import PrivacySettings, UserProfile
 
 __all__ = [
     "AuditLog",
-    "ChangeRequest",
-    "ChangeRequestStatusEnum",
     "CollaboratorRoleEnum",
     "EventTypeEnum",
     "ExportFormatEnum",
@@ -48,5 +44,4 @@ __all__ = [
     "Tree",
     "TreeCollaborator",
     "UserProfile",
-    "UserTierEnum",
 ]

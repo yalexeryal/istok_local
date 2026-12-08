@@ -60,22 +60,6 @@ class ProjectSetupTest(TestCase):
         media_root = Path(settings.MEDIA_ROOT)
         self.assertEqual(media_root.name, "media")
 
-    def test_tier_limits_are_configured(self) -> None:
-        """Проверяем, что лимиты тарифов настроены."""
-        self.assertIn("free", settings.TIER_LIMITS)
-        self.assertIn("one_time", settings.TIER_LIMITS)
-        self.assertIn("subscription", settings.TIER_LIMITS)
-
-        # Проверяем структуру лимитов Free тарифа
-        free_limits = settings.TIER_LIMITS["free"]
-        self.assertEqual(free_limits["max_users"], 1)
-        self.assertEqual(free_limits["max_devices"], 2)
-        self.assertEqual(free_limits["max_persons_per_tree"], 200)
-
-        # Проверяем, что в платных тарифах есть неограниченные значения
-        self.assertIsNone(settings.TIER_LIMITS["subscription"]["max_users"])
-        self.assertIsNone(settings.TIER_LIMITS["subscription"]["max_devices"])
-
 
 class DirectoryStructureTest(TestCase):
     """Тесты структуры директорий проекта."""

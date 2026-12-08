@@ -50,29 +50,12 @@ class CollaboratorRoleEnum(models.TextChoices):
     VIEWER = "viewer", "Читатель"
 
 
-class ChangeRequestStatusEnum(models.TextChoices):
-    """Статусы запросов на изменение."""
-
-    PENDING = "pending", "Ожидает"
-    APPROVED = "approved", "Одобрен"
-    REJECTED = "rejected", "Отклонен"
-    AUTO_APPROVED = "auto_approved", "Автоматически одобрен"
-
-
 class PersonStatusEnum(models.TextChoices):
     """Статусы персон."""
 
     SANDBOX = "sandbox", "Черновик"
     PUBLISHED = "published", "Опубликовано"
     MERGED = "merged", "Объединена"
-
-
-class UserTierEnum(models.TextChoices):
-    """Тарифы пользователей."""
-
-    FREE = "free", "Бесплатный"
-    ONE_TIME = "one_time", "Единоразовая оплата"
-    SUBSCRIPTION = "subscription", "Подписка"
 
 
 class ExportTypeEnum(models.TextChoices):

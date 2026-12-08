@@ -9,8 +9,6 @@ from django.db import IntegrityError
 from django.test import TestCase
 
 from genealogy.models import (
-    ChangeRequest,
-    ChangeRequestStatusEnum,
     CollaboratorRoleEnum,
     EventTypeEnum,
     ExportFormatEnum,
@@ -27,8 +25,6 @@ from genealogy.models import (
     RelationshipTypeEnum,
     Tree,
     TreeCollaborator,
-    UserProfile,
-    UserTierEnum,
 )
 
 
@@ -218,51 +214,6 @@ class TreeCollaboratorModelTest(TestCase):
         TreeCollaborator.objects.create(tree=self.tree, user=self.user, role=CollaboratorRoleEnum.OWNER)
         with self.assertRaises(IntegrityError):
             TreeCollaborator.objects.create(tree=self.tree, user=self.user, role=CollaboratorRoleEnum.EDITOR)
-
-
-class UserProfileModelTest(TestCase):
-    """Тесты модели UserProfile."""
-
-    def setUp(self) -> None:
-        self.user = User.objects.create_user(username="testuser", password="pass123")
-        self.profile = UserProfile.objects.get(user=self.user)
-        self.tree = Tree.objects.create(name="Тестовое дерево")
-
-    def test_profile_creation(self) -> None:
-        """Тест автоматического создания профиля."""
-        self.assertEqual(self.profile.tier, UserTierEnum.FREE)
-
-    def test_can_add_person_free_tier(self) -> None:
-        """Тест лимита персон для бесплатного тарифа."""
-        self.assertTrue(self.profile.can_add_person(self.tree))
-
-    def test_can_add_person_subscription_tier(self) -> None:
-        """Тест лимита персон для подписки."""
-        self.profile.tier = UserTierEnum.SUBSCRIPTION
-        self.profile.save()
-        self.assertTrue(self.profile.can_add_person(self.tree))
-
-
-class ChangeRequestModelTest(TestCase):
-    """Тесты модели ChangeRequest."""
-
-    def setUp(self) -> None:
-        self.user = User.objects.create_user(username="testuser", password="pass123")
-        self.tree = Tree.objects.create(name="Тестовое дерево")
-        self.person = Person.objects.create(
-            first_name="Иван", last_name="Иванов", gender=GenderEnum.MALE, tree=self.tree
-        )
-
-    def test_change_request_creation(self) -> None:
-        """Тест создания запроса на изменение."""
-        req = ChangeRequest.objects.create(
-            person=self.person,
-            requested_by=self.user,
-            owner=self.user,
-            change_type="update_name",
-            status=ChangeRequestStatusEnum.PENDING,
-        )
-        self.assertEqual(req.status, ChangeRequestStatusEnum.PENDING)
 
 
 class PrivacySettingsModelTest(TestCase):

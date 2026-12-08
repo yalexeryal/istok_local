@@ -28,7 +28,6 @@ from genealogy.models import (
     Tree,
     TreeCollaborator,
     UserProfile,
-    UserTierEnum,
 )
 
 
@@ -218,7 +217,7 @@ class UserProfileAdminTest(TestCase):
 
         self.user = User.objects.create_user(username="testuser", password="pass123")
         # Используем get_or_create, так как сигнал уже мог создать профиль
-        self.profile, _ = UserProfile.objects.get_or_create(user=self.user, defaults={"tier": UserTierEnum.FREE})
+        self.profile, _ = UserProfile.objects.get_or_create(user=self.user)
 
     def test_profile_list_view(self) -> None:
         """Тест списка профилей."""
@@ -263,14 +262,9 @@ class UserAdminIntegrationTest(TestCase):
         но и при любом создании пользователя через ORM.
         """
         initial_count = UserProfile.objects.count()
-
-        # Создаем пользователя через ORM
         new_user = User.objects.create_user(username="signaltest", password="pass123")
-
-        # Проверяем, что профиль создан сигналом
         self.assertEqual(UserProfile.objects.count(), initial_count + 1)
         self.assertTrue(hasattr(new_user, "profile"))
-        self.assertEqual(new_user.profile.tier, UserTierEnum.FREE)
 
     def test_signal_creates_profile_on_superuser_creation(self) -> None:
         """
@@ -286,14 +280,6 @@ class UserAdminIntegrationTest(TestCase):
         # Проверяем, что профиль создан
         self.assertEqual(UserProfile.objects.count(), initial_count + 1)
         self.assertTrue(hasattr(new_superuser, "profile"))
-
-    def test_profile_default_tier_is_free(self) -> None:
-        """
-        Тест: профиль по умолчанию имеет тариф FREE.
-        """
-        new_user = User.objects.create_user(username="freetieruser", password="pass123")
-        self.assertEqual(new_user.profile.tier, UserTierEnum.FREE)
-        self.assertEqual(new_user.profile.devices_count, 1)
 
     def test_profile_not_created_twice(self) -> None:
         """

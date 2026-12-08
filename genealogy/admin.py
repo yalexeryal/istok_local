@@ -17,7 +17,6 @@ from django.http import HttpRequest
 from django.utils.html import format_html
 
 from .models import (
-    ChangeRequest,
     ExportTask,
     ImportTask,
     LifeEvent,
@@ -369,47 +368,13 @@ class TreeCollaboratorAdmin(admin.ModelAdmin):
     ordering = ("-created_at",)
 
 
-@admin.register(ChangeRequest)
-class ChangeRequestAdmin(admin.ModelAdmin):
-    list_display = (
-        "id",
-        "person",
-        "change_type",
-        "status",
-        "requested_by",
-        "created_at",
-        "responded_at",
-    )
-    list_filter = ("status", "change_type", "created_at")
-    search_fields = (
-        "person__first_name",
-        "person__last_name",
-        "requested_by__username",
-        "response_comment",
-    )
-    readonly_fields = ("created_at",)
-    autocomplete_fields = ("person", "requested_by", "owner")
-    ordering = ("-created_at",)
-
-    fieldsets = (
-        ("Основная информация", {"fields": ("person", "change_type", "status")}),
-        ("Участники", {"fields": ("requested_by", "owner")}),
-        ("Данные изменения", {"fields": ("proposed_data",)}),
-        ("Ответ", {"fields": ("responded_at", "response_comment")}),
-        ("Системная информация", {"fields": ("created_at",), "classes": ("collapse",)}),
-    )
-
-
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
     list_display = (
         "user",
-        "tier",
-        "tier_expires_at",
-        "devices_count",
         "created_at",
     )
-    list_filter = ("tier", "created_at")
+    list_filter = ("created_at",)
     search_fields = ("user__username", "user__email")
     readonly_fields = ("created_at", "updated_at")
     autocomplete_fields = ("user",)
@@ -417,8 +382,6 @@ class UserProfileAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ("Пользователь", {"fields": ("user",)}),
-        ("Тариф", {"fields": ("tier", "tier_expires_at")}),
-        ("Устройства", {"fields": ("devices_count",)}),
         ("Системная информация", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
 

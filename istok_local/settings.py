@@ -164,23 +164,3 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # === DEFAULT PRIMARY KEY ===
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-# === ISTOK_LOCAL SPECIFIC SETTINGS ===
-# Лимиты тарифов (будем использовать для проверки)
-TIER_LIMITS = {
-    'free': {
-        'max_users': 1,
-        'max_devices': 2,
-        'max_persons_per_tree': 200,
-    },
-    'one_time': {
-        'max_users': None,  # Неограниченно
-        'max_devices': 10,
-        'max_persons_per_tree': None,
-    },
-    'subscription': {
-        'max_users': None,
-        'max_devices': None,
-        'max_persons_per_tree': None,
-    },
-}
