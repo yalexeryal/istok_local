@@ -189,7 +189,9 @@ class RelationshipModelTest(TestCase):
         Relationship.objects.create(
             from_person=self.person1, to_person=self.person2, relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT
         )
-        with self.assertRaises(IntegrityError):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
             Relationship.objects.create(
                 from_person=self.person1,
                 to_person=self.person2,

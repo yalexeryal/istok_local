@@ -72,13 +72,23 @@ class Relationship(models.Model):
 
         super().clean()
 
-        if self.from_person and self.to_person:
+        # Используем _id поля, так как при валидации формы связи могут быть ещё не установлены
+        if self.from_person_id and self.to_person_id:
             # 1. Запрет связи с самим собой
-            if self.from_person.pk == self.to_person.pk:
+            if self.from_person_id == self.to_person_id:
                 raise ValidationError("Нельзя создать связь персоны с самой собой.")
 
+            # Загружаем объекты для дальнейших проверок
+            from .person import Person
+
+            try:
+                from_person = Person.objects.get(pk=self.from_person_id)
+                to_person = Person.objects.get(pk=self.to_person_id)
+            except Person.DoesNotExist:
+                raise ValidationError("Одна из персон не существует.") from None
+
             # 2. Запрет связей между разными деревьями
-            if self.from_person.tree_id != self.to_person.tree_id:
+            if from_person.tree_id != to_person.tree_id:
                 raise ValidationError("Обе персоны должны принадлежать одному и тому же дереву.")
 
             # 3. Запрет циклов в родительских связях
@@ -93,15 +103,15 @@ class Relationship(models.Model):
                 # Цикл возникнет, если from_person УЖЕ является потомком to_person.
                 # Ищем всех предков from_person. Если среди них есть to_person, это цикл.
                 visited = set()
-                queue = [self.from_person]
+                queue = [from_person]
 
                 while queue:
                     current = queue.pop(0)
-                    if current.pk == self.to_person.pk:
+                    if current.pk == to_person.pk:
                         raise ValidationError(
                             f"Невозможно создать связь: это создаст цикл в генеалогическом дереве. "
-                            f'"{self.from_person.full_name_display}" уже является потомком '
-                            f'"{self.to_person.full_name_display}".'
+                            f'"{from_person.full_name_display}" уже является потомком '
+                            f'"{to_person.full_name_display}".'
                         )
 
                     if current.pk in visited:
