@@ -5,7 +5,6 @@
 Использует уже предвыбранные (prefetched) связи для эффективности.
 """
 
-
 from genealogy.models import Person, RelationshipTypeEnum
 
 

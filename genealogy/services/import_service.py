@@ -271,7 +271,7 @@ class ImportService:
             # 🔒 P1: Лимит на количество персон
             if len(persons_data) > MAX_PERSONS_PER_IMPORT:
                 raise ImportError(
-                    f"Слишком много персон для импорта: {len(persons_data)}. " f"Максимум: {MAX_PERSONS_PER_IMPORT}."
+                    f"Слишком много персон для импорта: {len(persons_data)}. Максимум: {MAX_PERSONS_PER_IMPORT}."
                 )
 
             # 🔒 P1: Валидация схемы каждой записи
