@@ -659,19 +659,17 @@ class TreePDFExportView(LoginRequiredMixin, View):
         except Exception:
             pass
 
-            # 3. Подготовка данных с фото для шаблона
-            persons_data = []
-            for p in persons:
-                # 🔒 ОПТИМИЗАЦИЯ: берем фото из предварительно загруженного списка, без запроса к БД
-                primary_photo = p.prefetched_photos[0] if p.prefetched_photos else None
-                photo_url = None
-                if primary_photo and primary_photo.image:
-                    photo_path = os.path.join(settings.MEDIA_ROOT, primary_photo.image.name)
-                    if os.path.exists(photo_path):
-                        photo_url = "file:///" + photo_path.replace("\\", "/")
+        # 3. Подготовка данных с фото для шаблона
+        persons_data = []
+        for p in persons:
+            primary_photo = p.prefetched_photos[0] if p.prefetched_photos else None
+            photo_url = None
+            if primary_photo and primary_photo.image:
+                photo_path = os.path.join(settings.MEDIA_ROOT, primary_photo.image.name)
+                if os.path.exists(photo_path):
+                    photo_url = "file:///" + photo_path.replace("\\", "/")
 
-                persons_data.append({"person": p, "photo_url": photo_url})
-
+            persons_data.append({"person": p, "photo_url": photo_url})
         context = {
             "tree": tree,
             "persons_data": persons_data,
