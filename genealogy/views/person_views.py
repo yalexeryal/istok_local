@@ -341,23 +341,25 @@ class PersonDeleteView(LoginRequiredMixin, DeleteView):
         context["tree"] = self.tree
         return context
 
-    def delete(self, request, *args, **kwargs):
-        self.object = self.get_object()
+    def form_valid(self, form):
+        # Сохраняем данные объекта ДО удаления (после super().form_valid() объект уже удалён из БД)
+        person_pk = self.object.pk
+        person_name = self.object.full_name_display
+
+        response = super().form_valid(form)
 
         # === ЛОГИРОВАНИЕ: удаление персоны ===
-
         log_action(
             tree=self.tree,
-            user=request.user,
+            user=self.request.user,
             action="DELETE",
             entity_type="PERSON",
-            entity_id=self.object.pk,
-            entity_name=self.object.full_name_display,
-            ip_address=get_client_ip(request),
+            entity_id=person_pk,
+            entity_name=person_name,
+            ip_address=get_client_ip(self.request),
         )
 
-        response = super().delete(request, *args, **kwargs)
-        messages.success(request, f'Персона "{self.object.full_name_display}" успешно удалена.')
+        messages.success(self.request, f'Персона "{person_name}" успешно удалена.')
         return response
 
     def get_success_url(self):
@@ -533,16 +535,21 @@ class PersonPhotoUploadView(LoginRequiredMixin, View):
             messages.error(request, "Пожалуйста, выберите файл изображения.")
             return redirect("genealogy:person_detail", pk=person_pk)
 
-        # Если это главное фото, обновляем аватар персоны
-        if is_primary:
-            person.photo = image
-            person.save()
-
-        # Создаём запись в галерее (ОДИН РАЗ!)
+        # 🔒 ИСПРАВЛЕНИЕ: PersonPhoto — единственный источник истины.
+        # Сначала создаём запись в галерее (файл сохраняется в person_photos/)
         photo = PersonPhoto.objects.create(person=person, image=image, caption=caption, is_primary=is_primary)
 
-        # === ЛОГИРОВАНИЕ: загрузка фото ===
+        # Если это главное фото:
+        if is_primary:
+            # 1. Сбрасываем is_primary у всех остальных фото этой персоны
+            PersonPhoto.objects.filter(person=person).exclude(pk=photo.pk).update(is_primary=False)
 
+            # 2. Обновляем аватар персоны, используя УЖЕ СОХРАНЁННЫЙ файл из PersonPhoto
+            # (а не загружая его заново в person.photo)
+            person.photo = photo.image
+            person.save(update_fields=["photo"])
+
+        # === ЛОГИРОВАНИЕ: загрузка фото ===
         log_action(
             tree=person.tree,
             user=request.user,
@@ -663,7 +670,8 @@ class PersonPDFView(LoginRequiredMixin, DetailView):
             logger.info("Шрифт загружен и стандартные шрифты PDF подменены: %s", font_path)
         except Exception:
             logger.exception(
-                "Не удалось загрузить шрифт. Проверьте, что файл лежит здесь: %s", font_path,
+                "Не удалось загрузить шрифт. Проверьте, что файл лежит здесь: %s",
+                font_path,
             )
         # =================================================
 

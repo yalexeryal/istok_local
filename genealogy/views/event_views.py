@@ -149,26 +149,30 @@ class LifeEventDeleteView(LoginRequiredMixin, DeleteView):
         context["tree"] = self.tree
         return context
 
-    def delete(self, request, *args, **kwargs):
-        self.object = self.get_object()
+    def form_valid(self, form):
+        # Сохраняем данные объекта ДО удаления
+        event_pk = self.object.pk
+        event_type_display = self.object.get_event_type_display()
+        person_name = self.person.full_name_display
+
+        response = super().form_valid(form)
 
         # === ЛОГИРОВАНИЕ: удаление события ===
         from genealogy.utils.audit import get_client_ip, log_action
 
         log_action(
             tree=self.tree,
-            user=request.user,
+            user=self.request.user,
             action="DELETE",
             entity_type="EVENT",
-            entity_id=self.object.pk,
-            entity_name=f"{self.object.get_event_type_display()} для {self.person.full_name_display}",
-            ip_address=get_client_ip(request),
+            entity_id=event_pk,
+            entity_name=f"{event_type_display} для {person_name}",
+            ip_address=get_client_ip(self.request),
         )
 
-        response = super().delete(request, *args, **kwargs)
         messages.success(
-            request,
-            f'Событие "{self.object.get_event_type_display()}" успешно удалено.',
+            self.request,
+            f'Событие "{event_type_display}" успешно удалено.',
         )
         return response
 

@@ -482,17 +482,27 @@ class ExportService:
 
         # Применяем настройки приватности
         if privacy_settings:
-            if privacy_settings.hide_photos and degree > privacy_settings.full_data_min_degree:
+            is_distant = degree > privacy_settings.full_data_min_degree
+
+            # Скрытие фото (независимое условие)
+            if privacy_settings.hide_photos and is_distant:
                 data["photo"] = None
                 data["gallery"] = []
-            elif degree > privacy_settings.full_data_min_degree and data["birth_date"]:
-                # Для дальних родственников — только год
+
+            # Обрезка даты рождения до года для дальних родственников (независимое условие)
+            if is_distant and data["birth_date"]:
                 data["birth_date"] = data["birth_date"][:4] + "-01-01"
                 data["is_birth_date_approx"] = True
 
+            # Скрытие даты смерти
             if privacy_settings.hide_death_date:
                 data["death_date"] = None
                 data["is_death_date_approx"] = False
+
+            # Скрытие даты рождения (раньше не проверялось!)
+            if privacy_settings.hide_birth_date:
+                data["birth_date"] = None
+                data["is_birth_date_approx"] = False
 
             if privacy_settings.hide_birth_place:
                 data["birth_place"] = None

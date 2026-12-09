@@ -61,6 +61,7 @@ exclude = [
     "manage.py",
     "istok_local/settings.py",
 ]
+extend-exclude = ["docs/*.md"]
 
 [tool.ruff.lint]
 select = [

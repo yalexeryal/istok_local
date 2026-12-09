@@ -79,32 +79,31 @@ def get_kinship_network(
                 queue_down.append(child)
 
     # === ШАГ 3: Добавляем СУПРУГОВ всех найденных кровных родственников ===
-    # ВАЖНО: Мы добавляем их в список, но НЕ добавляем их в queue_down,
-    # чтобы алгоритм не пошёл искать родителей или братьев этого супруга
+    # ВАЖНО: Супруги добавляются в отдельное множество, чтобы не становиться
+    # "кровными" для целей дальнейшего обхода (иначе их бывшие супруги
+    # и другая родня попали бы в сеть родства).
     if include_spouses or include_ex_spouses:
-        spouse_rels = Relationship.objects.filter(
-            from_person__tree=tree, relationship_type=RelationshipTypeEnum.SPOUSE
-        ).values_list("from_person_id", "to_person_id", "end_date")
+        # Запоминаем исходное множество кровных родственников ДО добавления супругов
+        blood_only = set(visited_blood)
 
-        for p1, p2, end_date in spouse_rels:
-            # Проверяем, является ли один из супругов кровным родственником
-            if p1 in visited_blood and p2 not in visited_blood:
-                # p1 - кровный, p2 - его супруг
-                if end_date is None:
-                    # Текущий брак
-                    if include_spouses:
-                        visited_blood.add(p2)
-                else:
-                    # Бывший брак
-                    if include_ex_spouses:
-                        visited_blood.add(p2)
-            elif p2 in visited_blood and p1 not in visited_blood:
-                # p2 - кровный, p1 - его супруг
-                if end_date is None:
-                    if include_spouses:
-                        visited_blood.add(p1)
-                else:
-                    if include_ex_spouses:
-                        visited_blood.add(p1)
+        # Собираем супругов в отдельное множество
+        spouses_to_add = set()
+
+        # Учитываем оба типа связей: текущие супруги и бывшие
+        spouse_rels = Relationship.objects.filter(
+            from_person__tree=tree,
+            relationship_type__in=[RelationshipTypeEnum.SPOUSE, RelationshipTypeEnum.EX_SPOUSE],
+        ).values_list("from_person_id", "to_person_id")
+
+        for p1, p2 in spouse_rels:
+            # Проверяем, является ли один из супругов КРОВНЫМ родственником
+            # (из исходного множества, до добавления супругов)
+            if p1 in blood_only and p2 not in blood_only:
+                spouses_to_add.add(p2)
+            elif p2 in blood_only and p1 not in blood_only:
+                spouses_to_add.add(p1)
+
+        # Объединяем: кровные + супруги
+        visited_blood = blood_only | spouses_to_add
 
     return visited_blood
