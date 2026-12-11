@@ -238,12 +238,20 @@
             placesContainer.innerHTML = '<p class="text-gray-500 text-sm">Нет данных</p>';
         } else {
             data.top_birth_places.forEach((item, idx) => {
-                placesContainer.innerHTML += `
-                    <div class="flex items-center justify-between p-2 ${idx % 2 === 0 ? 'bg-gray-50' : ''} rounded">
-                        <span class="text-gray-900">${item.place}</span>
-                        <span class="text-sm font-semibold text-gray-600">${item.count}</span>
-                    </div>
-                `;
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-2 ${idx % 2 === 0 ? 'bg-gray-50' : ''} rounded`;
+
+                const placeSpan = document.createElement('span');
+                placeSpan.className = 'text-gray-900';
+                placeSpan.textContent = item.place; // 🔒 БЕЗОПАСНО
+
+                const countSpan = document.createElement('span');
+                countSpan.className = 'text-sm font-semibold text-gray-600';
+                countSpan.textContent = item.count; // 🔒 БЕЗОПАСНО
+
+                div.appendChild(placeSpan);
+                div.appendChild(countSpan);
+                placesContainer.appendChild(div);
             });
         }
 
@@ -255,14 +263,19 @@
         document.getElementById('stat-marriage-min').textContent = data.marriages.min_duration ? `${data.marriages.min_duration} лет` : '—';
 
         // 🔍 НОВОЕ: Отображение списка пар для отладки (теперь внутри функции!)
-        const couplesList = document.getElementById('marriage-couples-list');
+                const couplesList = document.getElementById('marriage-couples-list');
         couplesList.innerHTML = '';
         if (data.marriages.couples && data.marriages.couples.length > 0) {
             data.marriages.couples.forEach(couple => {
-                couplesList.innerHTML += `<li>${couple}</li>`;
+                const li = document.createElement('li');
+                li.textContent = couple; // 🔒 БЕЗОПАСНО
+                couplesList.appendChild(li);
             });
         } else {
-            couplesList.innerHTML = '<li class="text-gray-400 italic">Нет браков в выбранной области</li>';
+            const li = document.createElement('li');
+            li.className = 'text-gray-400 italic';
+            li.textContent = 'Нет браков в выбранной области'; // 🔒 БЕЗОПАСНО
+            couplesList.appendChild(li);
         }
 
         // Дети

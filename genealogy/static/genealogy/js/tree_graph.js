@@ -5,6 +5,14 @@ let currentLayout = 'hierarchy';
 let currentCenterPersonId = null;
 let dagreAvailable = false;
 
+// 🔒 ЗАЩИТА ОТ XSS: безопасное экранирование HTML-сущностей
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 // === ALPINE.JS ДЛЯ УПРАВЛЕНИЯ ВИДОМ, ФИЛЬТРАМИ И ТАБЛИЦЕЙ ===
 document.addEventListener('alpine:init', () => {
     Alpine.data('personTable', () => ({
@@ -502,7 +510,7 @@ function showPersonSidebar(personId, data) {
                 ${data.photo_url ? `<img src="${data.photo_url}" alt="${data.label}" class="w-32 h-32 object-cover rounded-lg border-2 ${isDead ? 'border-gray-400 grayscale' : 'border-gray-300'}">` : `<div class="w-32 h-32 bg-gray-100 rounded-lg flex items-center justify-center border-2 border-gray-300"><span class="text-6xl text-gray-400">👤</span></div>`}
             </div>
             <div class="text-center">
-                <h2 class="text-2xl font-bold text-gray-900">${data.label}</h2>
+                <h2 class="text-2xl font-bold text-gray-900">${escapeHtml(data.label)}</h2>
                 ${isDead ? '<div class="text-sm text-gray-500 mt-1">✝ Умер(ла)</div>' : ''}
                 ${isCenter ? '<div class="inline-block mt-2 px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full border border-yellow-300">⭐ Центральная персона</div>' : ''}
             </div>
@@ -589,7 +597,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <div class="text-2xl mt-0.5">${event.emoji}</div>
                         <div class="flex-1 min-w-0">
                             <div class="text-sm font-semibold text-gray-900 truncate">${event.date} — ${event.years} ${word}</div>
-                            <div class="text-xs text-gray-600 truncate" title="${event.person_name}">${event.person_name}</div>
+                            <div class="text-xs text-gray-600 truncate" title="${escapeHtml(event.person_name)}">${escapeHtml(event.person_name)}</div>
                         </div>
                     `;
                     list.appendChild(item);

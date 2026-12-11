@@ -291,7 +291,9 @@
 <!-- Передаем данные из Django в JavaScript -->
 <script>
     const TREE_PK = {{ tree.pk }};
-    const PERSONS_DATA = {{ persons_json | safe }};
+    // 🔒 БЕЗОПАСНАЯ ПЕРЕДАЧА ДАННЫХ: Django сам экранирует <, >, & внутри json_script
+    {{ persons_list|json_script:"persons-data" }}
+    const PERSONS_DATA = JSON.parse(document.getElementById('persons-data').textContent);
 </script>
 
 <!-- 🔒 ЛОКАЛЬНЫЕ ЗАВИСИМОСТИ ДЛЯ ГРАФА (dagre для иерархического layout) -->

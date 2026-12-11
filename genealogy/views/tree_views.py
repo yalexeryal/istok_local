@@ -4,7 +4,6 @@ Views для работы с деревьями.
 
 import csv
 import io
-import json
 import os
 from contextlib import suppress
 from urllib.parse import quote
@@ -145,8 +144,8 @@ class TreeDetailView(LoginRequiredMixin, DetailView):
             )
 
         context["persons_count"] = persons_qs.count()
-        # Передаем данные в шаблон как JSON-строку
-        context["persons_json"] = json.dumps(persons_list)
+        # Передаем данные в шаблон для безопасного рендеринга через json_script
+        context["persons_list"] = persons_list
 
         collaborator = tree.collaborators.filter(user=user).first()
         if collaborator:
