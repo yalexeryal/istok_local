@@ -21,30 +21,12 @@ def create_user_profile(sender: type, instance: User, created: bool, **kwargs) -
 
 
 @receiver(post_save, sender=User)
-def save_user_profile(sender: type, instance: User, **kwargs) -> None:
-    """
-    Сохраняет связанный UserProfile при сохранении пользователя.
-    """
-    if hasattr(instance, "profile"):
-        instance.profile.save()
-
-
-@receiver(post_save, sender=User)
 def create_privacy_settings(sender: type, instance: User, created: bool, **kwargs) -> None:
     """
     Автоматически создает PrivacySettings при создании нового пользователя.
     """
     if created:
         PrivacySettings.objects.get_or_create(user=instance)
-
-
-@receiver(post_save, sender=User)
-def save_privacy_settings(sender: type, instance: User, **kwargs) -> None:
-    """
-    Сохраняет связанный PrivacySettings при сохранении пользователя.
-    """
-    if hasattr(instance, "privacy_settings"):
-        instance.privacy_settings.save()
 
 
 @receiver(user_logged_in)

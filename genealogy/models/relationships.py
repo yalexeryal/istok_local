@@ -65,10 +65,15 @@ class Relationship(models.Model):
     def clean(self):
         """
         Валидация на уровне модели для обеспечения целостности связей.
+        Оптимизировано: все родительские связи дерева загружаются один раз в память,
+        BFS выполняется локально без дополнительных запросов к БД.
         """
+        from collections import deque
+
         from django.core.exceptions import ValidationError
 
         from .enums import RelationshipTypeEnum
+        from .person import Person
 
         super().clean()
 
@@ -79,8 +84,6 @@ class Relationship(models.Model):
                 raise ValidationError("Нельзя создать связь персоны с самой собой.")
 
             # Загружаем объекты для дальнейших проверок
-            from .person import Person
-
             try:
                 from_person = Person.objects.get(pk=self.from_person_id)
                 to_person = Person.objects.get(pk=self.to_person_id)
@@ -99,29 +102,42 @@ class Relationship(models.Model):
             ]
 
             if self.relationship_type in parent_types:
-                # Мы добавляем: from_person (родитель) -> to_person (ребенок).
-                # Цикл возникнет, если from_person УЖЕ является потомком to_person.
-                # Ищем всех предков from_person. Если среди них есть to_person, это цикл.
+                # 🔒 ОПТИМИЗАЦИЯ: Загружаем ВСЕ родительские связи дерева ОДИН раз
+                # вместо N запросов в цикле BFS
+                all_parent_rels = Relationship.objects.filter(
+                    from_person__tree_id=from_person.tree_id,
+                    relationship_type__in=parent_types,
+                ).values_list("from_person_id", "to_person_id")
+
+                # Строим словарь смежности: child_id -> [parent_id, ...]
+                parents_of = {}
+                for parent_id, child_id in all_parent_rels:
+                    if child_id not in parents_of:
+                        parents_of[child_id] = []
+                    parents_of[child_id].append(parent_id)
+
+                # BFS в памяти: ищем всех предков from_person
+                # Цикл возникнет, если to_person уже является предком from_person
                 visited = set()
-                queue = [from_person]
+                queue = deque([from_person.pk])
 
                 while queue:
-                    current = queue.pop(0)
-                    if current.pk == to_person.pk:
+                    current_id = queue.popleft()
+                    if current_id == to_person.pk:
                         raise ValidationError(
                             f"Невозможно создать связь: это создаст цикл в генеалогическом дереве. "
                             f'"{from_person.full_name_display}" уже является потомком '
                             f'"{to_person.full_name_display}".'
                         )
 
-                    if current.pk in visited:
+                    if current_id in visited:
                         continue
-                    visited.add(current.pk)
+                    visited.add(current_id)
 
-                    # Находим родителей текущей персоны
-                    parent_rels = Relationship.objects.filter(to_person=current, relationship_type__in=parent_types)
-                    for rel in parent_rels:
-                        queue.append(rel.from_person)
+                    # Добавляем родителей текущей персоны из словаря (без запросов к БД!)
+                    for parent_id in parents_of.get(current_id, []):
+                        if parent_id not in visited:
+                            queue.append(parent_id)
 
     def save(self, *args, **kwargs):
         """
