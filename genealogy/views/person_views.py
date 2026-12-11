@@ -527,73 +527,70 @@ class LinkRelativeView(LoginRequiredMixin, View):
 class PersonPhotoUploadView(LoginRequiredMixin, View):
     """Загрузка новой фотографии для персоны."""
 
-    class PersonPhotoUploadView(LoginRequiredMixin, View):
-        """Загрузка новой фотографии для персоны."""
-
-        def post(self, request, person_pk):
-            person = get_object_or_404(Person, pk=person_pk)
-            if not person.tree.user_can_edit(request.user):
-                messages.error(request, "У вас нет прав для добавления фотографий.")
-                return redirect("genealogy:person_detail", pk=person_pk)
-
-            image = request.FILES.get("photo")
-            caption = request.POST.get("caption", "").strip()
-            is_primary = request.POST.get("is_primary") == "on"
-
-            if not image:
-                messages.error(request, "Пожалуйста, выберите файл изображения.")
-                return redirect("genealogy:person_detail", pk=person_pk)
-
-            # 🔒 ВАЛИДАЦИЯ РАЗМЕРА ФАЙЛА
-            if image.size > MAX_IMAGE_SIZE:
-                messages.error(request, f"Размер файла превышает {MAX_IMAGE_SIZE // (1024 * 1024)} МБ.")
-                return redirect("genealogy:person_detail", pk=person_pk)
-
-            # 🔒 ВАЛИДАЦИЯ РАСШИРЕНИЯ
-            file_extension = os.path.splitext(image.name)[1].lower()
-            if file_extension not in ALLOWED_IMAGE_EXTENSIONS:
-                messages.error(request, f"Недопустимый формат файла. Разрешены: {', '.join(ALLOWED_IMAGE_EXTENSIONS)}")
-                return redirect("genealogy:person_detail", pk=person_pk)
-
-            # 🔒 ВАЛИДАЦИЯ СОДЕРЖИМОГО ЧЕРЕЗ PILLOW
-            try:
-                image.seek(0)  # Сбрасываем указатель на начало файла
-                img = Image.open(image)
-                img.verify()  # Проверяем, что файл действительно является изображением
-
-                # Возвращаем указатель обратно для последующего сохранения
-                image.seek(0)
-                image.file.seek(0)
-            except Exception:
-                messages.error(request, "Файл повреждён или не является изображением.")
-                return redirect("genealogy:person_detail", pk=person_pk)
-
-            # 🔒 ИСПРАВЛЕНИЕ: PersonPhoto — единственный источник истины.
-            # Сначала создаём запись в галерее (файл сохраняется в person_photos/)
-            photo = PersonPhoto.objects.create(person=person, image=image, caption=caption, is_primary=is_primary)
-
-            # Если это главное фото:
-            if is_primary:
-                # 1. Сбрасываем is_primary у всех остальных фото этой персоны
-                PersonPhoto.objects.filter(person=person).exclude(pk=photo.pk).update(is_primary=False)
-
-                # 2. Обновляем аватар персоны, используя УЖЕ СОХРАНЁННЫЙ файл из PersonPhoto
-                person.photo = photo.image
-                person.save(update_fields=["photo"])
-
-            # === ЛОГИРОВАНИЕ: загрузка фото ===
-            log_action(
-                tree=person.tree,
-                user=request.user,
-                action="CREATE",
-                entity_type="PHOTO",
-                entity_id=photo.pk,
-                entity_name=f"Фото для {person.full_name_display}",
-                ip_address=get_client_ip(request),
-            )
-
-            messages.success(request, "Фотография успешно добавлена.")
+    def post(self, request, person_pk):
+        person = get_object_or_404(Person, pk=person_pk)
+        if not person.tree.user_can_edit(request.user):
+            messages.error(request, "У вас нет прав для добавления фотографий.")
             return redirect("genealogy:person_detail", pk=person_pk)
+
+        image = request.FILES.get("photo")
+        caption = request.POST.get("caption", "").strip()
+        is_primary = request.POST.get("is_primary") == "on"
+
+        if not image:
+            messages.error(request, "Пожалуйста, выберите файл изображения.")
+            return redirect("genealogy:person_detail", pk=person_pk)
+
+        # 🔒 ВАЛИДАЦИЯ РАЗМЕРА ФАЙЛА
+        if image.size > MAX_IMAGE_SIZE:
+            messages.error(request, f"Размер файла превышает {MAX_IMAGE_SIZE // (1024 * 1024)} МБ.")
+            return redirect("genealogy:person_detail", pk=person_pk)
+
+        # 🔒 ВАЛИДАЦИЯ РАСШИРЕНИЯ
+        file_extension = os.path.splitext(image.name)[1].lower()
+        if file_extension not in ALLOWED_IMAGE_EXTENSIONS:
+            messages.error(request, f"Недопустимый формат файла. Разрешены: {', '.join(ALLOWED_IMAGE_EXTENSIONS)}")
+            return redirect("genealogy:person_detail", pk=person_pk)
+
+        # 🔒 ВАЛИДАЦИЯ СОДЕРЖИМОГО ЧЕРЕЗ PILLOW
+        try:
+            image.seek(0)  # Сбрасываем указатель на начало файла
+            img = Image.open(image)
+            img.verify()  # Проверяем, что файл действительно является изображением
+
+            # Возвращаем указатель обратно для последующего сохранения
+            image.seek(0)
+            image.file.seek(0)
+        except Exception:
+            messages.error(request, "Файл повреждён или не является изображением.")
+            return redirect("genealogy:person_detail", pk=person_pk)
+
+        # 🔒 ИСПРАВЛЕНИЕ: PersonPhoto — единственный источник истины.
+        # Сначала создаём запись в галерее (файл сохраняется в person_photos/)
+        photo = PersonPhoto.objects.create(person=person, image=image, caption=caption, is_primary=is_primary)
+
+        # Если это главное фото:
+        if is_primary:
+            # 1. Сбрасываем is_primary у всех остальных фото этой персоны
+            PersonPhoto.objects.filter(person=person).exclude(pk=photo.pk).update(is_primary=False)
+
+            # 2. Обновляем аватар персоны, используя УЖЕ СОХРАНЁННЫЙ файл из PersonPhoto
+            person.photo = photo.image
+            person.save(update_fields=["photo"])
+
+        # === ЛОГИРОВАНИЕ: загрузка фото ===
+        log_action(
+            tree=person.tree,
+            user=request.user,
+            action="CREATE",
+            entity_type="PHOTO",
+            entity_id=photo.pk,
+            entity_name=f"Фото для {person.full_name_display}",
+            ip_address=get_client_ip(request),
+        )
+
+        messages.success(request, "Фотография успешно добавлена.")
+        return redirect("genealogy:person_detail", pk=person_pk)
 
 
 class PersonPhotoDeleteView(LoginRequiredMixin, View):

@@ -4,6 +4,13 @@
 {% block title %}{{ tree.name }} — Исток{% endblock %}
 
 {% block content %}
+<!-- 🔒 БЕЗОПАСНАЯ ПЕРЕДАЧА ДАННЫХ: Должно быть ДО инициализации Alpine.js -->
+<script>
+    const TREE_PK = {{ tree.pk }};
+    {{ persons_list|json_script:"persons-data" }}
+    const personsDataElement = document.getElementById('persons-data');
+    const PERSONS_DATA = personsDataElement ? JSON.parse(personsDataElement.textContent) : [];
+</script>
 <div class="w-full px-2 sm:px-4 lg:px-6 py-8" x-data="personTable()">
     <!-- Заголовок и управление -->
     <div x-data="{ showPdf: false }" class="mb-6">
@@ -288,18 +295,22 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- Передаем данные из Django в JavaScript -->
+
+<!-- 1. 🔒 БЕЗОПАСНАЯ ПЕРЕДАЧА ДАННЫХ: json_script сам создаёт тег <script>, он должен быть ОТДЕЛЬНО от других скриптов! -->
+{{ persons_list|json_script:"persons-data" }}
+
+<!-- 2. Объявляем переменные для JS в отдельном, чистом теге -->
 <script>
     const TREE_PK = {{ tree.pk }};
-    // 🔒 БЕЗОПАСНАЯ ПЕРЕДАЧА ДАННЫХ: Django сам экранирует <, >, & внутри json_script
-    {{ persons_list|json_script:"persons-data" }}
-    const PERSONS_DATA = JSON.parse(document.getElementById('persons-data').textContent);
+    const personsDataElement = document.getElementById('persons-data');
+    const PERSONS_DATA = personsDataElement ? JSON.parse(personsDataElement.textContent) : [];
 </script>
 
-<!-- 🔒 ЛОКАЛЬНЫЕ ЗАВИСИМОСТИ ДЛЯ ГРАФА (dagre для иерархического layout) -->
+<!-- 3. Локальные зависимости для графа -->
 <script src="{% static 'genealogy/vendor/js/dagre.min.js' %}"></script>
 <script src="{% static 'genealogy/vendor/js/cytoscape-dagre.min.js' %}"></script>
 
-<!-- Наш вынесенный скрипт графа -->
+<!-- 4. Наш вынесенный скрипт графа (загружается ПОСЛЕ объявления переменных) -->
 <script src="{% static 'genealogy/js/tree_graph.js' %}"></script>
+
 {% endblock %}
