@@ -89,19 +89,26 @@ def get_kinship_network(
         # Собираем супругов в отдельное множество
         spouses_to_add = set()
 
-        # Учитываем оба типа связей: текущие супруги и бывшие
-        spouse_rels = Relationship.objects.filter(
-            from_person__tree=tree,
-            relationship_type__in=[RelationshipTypeEnum.SPOUSE, RelationshipTypeEnum.EX_SPOUSE],
-        ).values_list("from_person_id", "to_person_id")
+        # 🔒 ИСПРАВЛЕНИЕ: Различаем текущих и бывших супругов
+        spouse_types_to_include = []
+        if include_spouses:
+            spouse_types_to_include.append(RelationshipTypeEnum.SPOUSE)
+        if include_ex_spouses:
+            spouse_types_to_include.append(RelationshipTypeEnum.EX_SPOUSE)
 
-        for p1, p2 in spouse_rels:
-            # Проверяем, является ли один из супругов КРОВНЫМ родственником
-            # (из исходного множества, до добавления супругов)
-            if p1 in blood_only and p2 not in blood_only:
-                spouses_to_add.add(p2)
-            elif p2 in blood_only and p1 not in blood_only:
-                spouses_to_add.add(p1)
+        if spouse_types_to_include:
+            spouse_rels = Relationship.objects.filter(
+                from_person__tree=tree,
+                relationship_type__in=spouse_types_to_include,
+            ).values_list("from_person_id", "to_person_id")
+
+            for p1, p2 in spouse_rels:
+                # Проверяем, является ли один из супругов КРОВНЫМ родственником
+                # (из исходного множества, до добавления супругов)
+                if p1 in blood_only and p2 not in blood_only:
+                    spouses_to_add.add(p2)
+                elif p2 in blood_only and p1 not in blood_only:
+                    spouses_to_add.add(p1)
 
         # Объединяем: кровные + супруги
         visited_blood = blood_only | spouses_to_add
