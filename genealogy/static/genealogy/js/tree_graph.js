@@ -5,6 +5,19 @@ let currentLayout = 'hierarchy';
 let currentCenterPersonId = null;
 let dagreAvailable = false;
 
+// 🔒 LOCALSTORAGE: сохранение центральной персоны
+function getStoredCenterPersonId(treePk) {
+    return localStorage.getItem(`tree_${treePk}_center_person`);
+}
+
+function setStoredCenterPersonId(treePk, personId) {
+    localStorage.setItem(`tree_${treePk}_center_person`, personId);
+}
+
+function clearStoredCenterPersonId(treePk) {
+    localStorage.removeItem(`tree_${treePk}_center_person`);
+}
+
 // 🔒 ЗАЩИТА ОТ XSS: безопасное экранирование HTML-сущностей
 function escapeHtml(text) {
     if (!text) return '';
@@ -42,7 +55,7 @@ document.addEventListener('alpine:init', () => {
             this.loadData();
         },
 
-        async loadData(centerPersonId = null) {
+                async loadData(centerPersonId = null) {
             const loadingEl = document.getElementById('cy-loading');
             if (loadingEl) {
                 loadingEl.style.display = 'flex';
@@ -50,6 +63,14 @@ document.addEventListener('alpine:init', () => {
             }
 
             try {
+                // 🔒 LOCALSTORAGE: если не указан centerPersonId, читаем из localStorage
+                if (!centerPersonId) {
+                    const storedId = getStoredCenterPersonId(TREE_PK);
+                    if (storedId) {
+                        centerPersonId = storedId;
+                    }
+                }
+
                 let url = `/api/tree/${TREE_PK}/hierarchy/?scope=${this.scope}`;
                 if (centerPersonId) url += `&center_person=${centerPersonId}`;
 
@@ -541,6 +562,9 @@ function showPersonSidebar(personId, data) {
                 loadingEl.innerHTML = `<div class="text-center"><div class="text-4xl mb-2 animate-spin">🌳</div><p class="text-gray-500">Перестроение дерева...</p></div>`;
             }
 
+            // 🔒 LOCALSTORAGE: сохраняем выбор центральной персоны
+            setStoredCenterPersonId(TREE_PK, personId);
+
             if (window.treeDataManager && typeof window.treeDataManager.loadData === 'function') {
                 window.treeDataManager.loadData(personId);
             } else {
@@ -607,3 +631,10 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .catch(error => console.error('Ошибка загрузки событий:', error));
 });
+// 🔒 LOCALSTORAGE: функция сброса центральной персоны
+function resetCenterPerson() {
+    clearStoredCenterPersonId(TREE_PK);
+    if (window.treeDataManager && typeof window.treeDataManager.loadData === 'function') {
+        window.treeDataManager.loadData(null); // null означает "использовать первую персону"
+    }
+}

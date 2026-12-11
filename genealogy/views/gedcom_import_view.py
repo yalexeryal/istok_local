@@ -47,6 +47,12 @@ class GedcomImportView(LoginRequiredMixin, View):
         target_tree = form.cleaned_data.get("target_tree")
         custom_tree_name = form.cleaned_data.get("tree_name", "").strip()
 
+        # 🔒 ЛИМИТ РАЗМЕРА GEDCOM (20 МБ) для защиты от исчерпания памяти
+        MAX_GEDCOM_SIZE = 20 * 1024 * 1024
+        if gedcom_file.size > MAX_GEDCOM_SIZE:
+            messages.error(request, f"Файл слишком большой. Максимальный размер: {MAX_GEDCOM_SIZE // (1024 * 1024)} МБ")
+            return render(request, self.template_name, {"form": form})
+
         # Проверяем расширение файла
         if not gedcom_file.name.lower().endswith((".ged", ".gedcom")):
             messages.error(request, "Пожалуйста, выберите файл в формате .ged или .gedcom")

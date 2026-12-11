@@ -4,13 +4,7 @@
 {% block title %}{{ tree.name }} — Исток{% endblock %}
 
 {% block content %}
-<!-- 🔒 БЕЗОПАСНАЯ ПЕРЕДАЧА ДАННЫХ: Должно быть ДО инициализации Alpine.js -->
-<script>
-    const TREE_PK = {{ tree.pk }};
-    {{ persons_list|json_script:"persons-data" }}
-    const personsDataElement = document.getElementById('persons-data');
-    const PERSONS_DATA = personsDataElement ? JSON.parse(personsDataElement.textContent) : [];
-</script>
+
 <div class="w-full px-2 sm:px-4 lg:px-6 py-8" x-data="personTable()">
     <!-- Заголовок и управление -->
     <div x-data="{ showPdf: false }" class="mb-6">
@@ -128,6 +122,10 @@
                 <button type="button" onclick="zoomInCy()" class="px-3 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded transition font-medium min-w-[44px] min-h-[44px] flex items-center justify-center">🔍+</button>
                 <button type="button" onclick="zoomOutCy()" class="px-3 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded transition font-medium min-w-[44px] min-h-[44px] flex items-center justify-center">🔍−</button>
                 <button type="button" onclick="fitCy()" class="px-3 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded transition font-medium min-w-[44px] min-h-[44px] flex items-center justify-center">⤢</button>
+                <button type="button" onclick="resetCenterPerson()" class="px-3 py-2 text-sm bg-yellow-100 hover:bg-yellow-200 text-yellow-800 rounded transition font-medium min-h-[44px] flex items-center justify-center gap-1" title="Сбросить центральную персону">
+                    <span>⭐</span>
+                    <span class="hidden sm:inline">Сбросить</span>
+                </button>
             </div>
         </div>
 

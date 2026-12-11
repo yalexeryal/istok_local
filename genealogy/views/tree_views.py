@@ -33,6 +33,7 @@ from genealogy.models import (
 )
 from genealogy.utils.audit import get_client_ip, log_action
 from genealogy.utils.kinship import get_kinship_network
+from genealogy.utils.privacy import apply_privacy_filters
 
 
 class TreeListView(LoginRequiredMixin, ListView):
@@ -171,23 +172,28 @@ def tree_data_api(request, pk):
 
     persons = tree.persons.prefetch_related("relationships_from").all()
 
-    nodes = [
-        {
-            "data": {
-                "id": str(p.pk),
-                "label": p.full_name_display,
-                "first_name": p.first_name,
-                "last_name": p.last_name or "",
-                "gender": p.gender,
-                "birth_date": p.birth_date.isoformat() if p.birth_date else None,
-                "death_date": p.death_date.isoformat() if p.death_date else None,
-                "is_alive": p.is_alive,
-                "age": p.age,
-                "photo_url": p.photo.url if p.photo else None,
-            }
+    nodes = []
+    for p in persons:
+        person_dict = {
+            "id": str(p.pk),
+            "label": p.full_name_display,
+            "first_name": p.first_name,
+            "last_name": p.last_name or "",
+            "gender": p.gender,
+            "birth_date": p.birth_date.isoformat() if p.birth_date else None,
+            "death_date": p.death_date.isoformat() if p.death_date else None,
+            "is_alive": p.is_alive,
+            "age": p.age,
+            "photo_url": f"/person/{p.pk}/photo/" if p.photo else None,
+            "notes": p.notes,
+            "birth_place": p.birth_place,
+            "death_place": p.death_place,
         }
-        for p in persons
-    ]
+
+        # 🔒 ПРИМЕНЕНИЕ PRIVACY SETTINGS
+        filtered_dict = apply_privacy_filters(person_dict, request.user, tree)
+
+        nodes.append({"data": filtered_dict})
 
     edges = []
     for p in persons:
