@@ -109,13 +109,10 @@ class SettingsIntegrityTest(TestCase):
 
     def test_allowed_hosts_permits_local_access(self) -> None:
         """
-        Проверяем, что разрешён доступ с localhost и 127.0.0.1.
-
+        Проверяем, что разрешён доступ с любых хостов (для локальной сети).
         Это нужно для доступа со смартфона по локальной сети.
-        В продакшене нужно указать конкретные домены.
         """
-        self.assertIn("localhost", settings.ALLOWED_HOSTS)
-        self.assertIn("127.0.0.1", settings.ALLOWED_HOSTS)
+        self.assertIn("*", settings.ALLOWED_HOSTS)
 
     def test_login_urls_are_configured(self) -> None:
         """Проверяем, что URL для аутентификации настроены."""

@@ -44,8 +44,15 @@ if not SECRET_KEY:
     SECRET_KEY = 'dev-local-key-change-in-production-very-long-string-2025'
 
 
-ALLOWED_HOSTS_ENV = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
-ALLOWED_HOSTS = [host.strip() for host in ALLOWED_HOSTS_ENV.split(',')] if ALLOWED_HOSTS_ENV else []
+# 🔒 Разрешаем доступ с любых хостов по умолчанию (для локальной сети)
+# В продакшене можно переопределить через переменную окружения DJANGO_ALLOWED_HOSTS
+ALLOWED_HOSTS_ENV = os.environ.get('DJANGO_ALLOWED_HOSTS', '*')
+ALLOWED_HOSTS = [host.strip() for host in ALLOWED_HOSTS_ENV.split(',')] if ALLOWED_HOSTS_ENV else ['*']
+
+# 🔒 Доверенные источники для CSRF (критично для POST-запросов с мобильного по LAN-IP)
+CSRF_TRUSTED_ORIGINS_ENV = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', 'http://*:*')
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in CSRF_TRUSTED_ORIGINS_ENV.split(',')] if CSRF_TRUSTED_ORIGINS_ENV else ['http://*:*']
+
 
 SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'False').lower() == 'true'
 SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', 'False').lower() == 'true'
