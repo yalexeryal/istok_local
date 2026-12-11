@@ -20,8 +20,10 @@ class SecureExportFileView(LoginRequiredMixin, View):
     def get(self, request, task_pk):
         task = get_object_or_404(ExportTask, pk=task_pk)
 
-        if not task.tree.user_can_view(request.user):
-            raise Http404("У вас нет доступа к этому файлу")
+        # 🔒 ИСПРАВЛЕНИЕ: Разрешаем доступ только создателю задачи, суперпользователю
+        # или редактору/владельцу дерева (для семейного сценария)
+        if task.user != request.user and not request.user.is_superuser and not task.tree.user_can_edit(request.user):
+            raise Http404("У вас нет доступа к этому файлу экспорта")
 
         if not task.file or not task.file.storage.exists(task.file.name):
             raise Http404("Файл не найден")

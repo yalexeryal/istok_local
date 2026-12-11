@@ -220,30 +220,22 @@ class TreeStatisticsView(LoginRequiredMixin, DetailView):
     template_name = "genealogy/tree_statistics.html"
     context_object_name = "tree"
 
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            from django.contrib.auth.views import redirect_to_login
-
-            return redirect_to_login(request.get_full_path())
-        return super().dispatch(request, *args, **kwargs)
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.user_can_view(request.user):
+            return HttpResponseForbidden("У вас нет прав для просмотра этого дерева")
+        return self.render_to_response(self.get_context_data(object=self.object))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         tree = self.object
 
-        if not tree.user_can_view(self.request.user):
-            from django.http import HttpResponseForbidden
-
-            return HttpResponseForbidden("У вас нет прав для просмотра этого дерева")
-
-        # Безопасное определение роли (если метода get_user_role нет в модели)
+        # Безопасное определение роли
         if hasattr(tree, "get_user_role"):
             context["user_role"] = tree.get_user_role(self.request.user)
         else:
-            # Простая проверка: если пользователь совпадает с владельцем дерева
             context["user_role"] = "Владелец" if getattr(tree, "owner", None) == self.request.user else "Участник"
 
-        # Центральная персона для фильтра "только кровные"
         context["center_person"] = tree.persons.order_by("id").first()
         return context
 
@@ -255,23 +247,17 @@ class TreeAuditLogView(LoginRequiredMixin, DetailView):
     template_name = "genealogy/tree_audit_log.html"
     context_object_name = "tree"
 
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            from django.contrib.auth.views import redirect_to_login
-
-            return redirect_to_login(request.get_full_path())
-        return super().dispatch(request, *args, **kwargs)
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.user_can_view(request.user):
+            return HttpResponseForbidden("У вас нет прав для просмотра этого дерева")
+        return self.render_to_response(self.get_context_data(object=self.object))
 
     def get_context_data(self, **kwargs):
         from genealogy.models import AuditLog
 
         context = super().get_context_data(**kwargs)
         tree = self.object
-
-        if not tree.user_can_view(self.request.user):
-            from django.http import HttpResponseForbidden
-
-            return HttpResponseForbidden("У вас нет прав для просмотра этого дерева")
 
         # Фильтры
         action_filter = self.request.GET.get("action", "")
@@ -287,13 +273,12 @@ class TreeAuditLogView(LoginRequiredMixin, DetailView):
         if user_filter:
             logs = logs.filter(user_id=user_filter)
 
-        context["logs"] = logs[:200]  # Ограничиваем 200 последними записями
+        context["logs"] = logs[:200]
         context["total_count"] = AuditLog.objects.filter(tree=tree).count()
         context["action_filter"] = action_filter
         context["entity_type_filter"] = entity_type_filter
         context["user_filter"] = user_filter
 
-        # Список пользователей для фильтра
         context["users"] = (
             AuditLog.objects.filter(tree=tree, user__isnull=False)
             .values_list("user__id", "user__username")
@@ -301,7 +286,6 @@ class TreeAuditLogView(LoginRequiredMixin, DetailView):
             .order_by("user__username")
         )
 
-        # Роль пользователя
         collaborator = tree.collaborators.filter(user=self.request.user).first()
         context["user_role"] = (
             collaborator.get_role_display()
@@ -319,12 +303,16 @@ class TreeSearchView(LoginRequiredMixin, DetailView):
     template_name = "genealogy/tree_search.html"
     context_object_name = "tree"
 
-    def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            from django.contrib.auth.views import redirect_to_login
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.user_can_view(request.user):
+            return HttpResponseForbidden("У вас нет прав для просмотра этого дерева")
 
-            return redirect_to_login(request.get_full_path())
-        return super().dispatch(request, *args, **kwargs)
+        # Проверяем, запрошен ли экспорт в CSV
+        if request.GET.get("export") == "csv":
+            return self.export_to_csv(request)
+
+        return self.render_to_response(self.get_context_data(object=self.object))
 
     def _get_filtered_persons(self, tree, request):
         """
@@ -409,12 +397,6 @@ class TreeSearchView(LoginRequiredMixin, DetailView):
 
         # Сортировка
         return persons.order_by("last_name", "first_name", "middle_name")
-
-    def get(self, request, *args, **kwargs):
-        # Проверяем, запрошен ли экспорт в CSV
-        if request.GET.get("export") == "csv":
-            return self.export_to_csv(request)
-        return super().get(request, *args, **kwargs)
 
     def export_to_csv(self, request):
         tree = self.get_object()
@@ -552,11 +534,6 @@ class TreeSearchView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
         tree = self.object
 
-        if not tree.user_can_view(self.request.user):
-            from django.http import HttpResponseForbidden
-
-            return HttpResponseForbidden("У вас нет прав для просмотра этого дерева")
-
         # Получаем отфильтрованных персон через общий метод
         persons = self._get_filtered_persons(tree, self.request)
 
@@ -577,7 +554,6 @@ class TreeSearchView(LoginRequiredMixin, DetailView):
         context["death_place"] = self.request.GET.get("death_place", "").strip()
         context["culture"] = self.request.GET.get("culture", "").strip()
 
-        # Роль пользователя
         collaborator = tree.collaborators.filter(user=self.request.user).first()
         context["user_role"] = (
             collaborator.get_role_display()
