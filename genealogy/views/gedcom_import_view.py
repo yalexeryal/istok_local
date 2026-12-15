@@ -22,6 +22,7 @@ from genealogy.models import (
     Tree,
     TreeCollaborator,
 )
+from genealogy.utils.duplicates import find_duplicates
 from genealogy.utils.gedcom_parser import parse_gedcom_file
 
 
@@ -142,13 +143,30 @@ class GedcomImportView(LoginRequiredMixin, View):
         for person_data in parsed_data["persons"]:
             # Проверяем на дубликаты (по ФИО + дата рождения)
             # Проверяем на дубликаты (по ФИО + дата рождения)
+            # Находим семейный контекст для этой персоны (если она участвует в семье)
+            fam_context = None
+            for fam in parsed_data["families"]:
+                if (
+                    fam["husband_gedcom_id"] == person_data["gedcom_id"]
+                    or fam["wife_gedcom_id"] == person_data["gedcom_id"]
+                ):
+                    fam_context = {
+                        "husband_id": fam["husband_gedcom_id"],
+                        "wife_id": fam["wife_gedcom_id"],
+                        "children_parent_ids": fam[
+                            "children_gedcom_ids"
+                        ],  # Упрощённо: передаём детей как признак родительства
+                    }
+                    break
+
             existing = self._find_duplicate(
                 tree,
                 person_data["first_name"],
                 person_data["last_name"],
                 person_data["middle_name"],
                 person_data["birth_date"],
-                person_data.get("maiden_name", ""),  # ← ДОБАВЛЕНО
+                person_data.get("maiden_name", ""),
+                family_context=fam_context,
             )
 
             if existing:
@@ -248,30 +266,49 @@ class GedcomImportView(LoginRequiredMixin, View):
         }
 
     def _find_duplicate(
-        self, tree: Tree, first_name: str, last_name: str, middle_name: str, birth_date: str, maiden_name: str = ""
+        self,
+        tree: Tree,
+        first_name: str,
+        last_name: str,
+        middle_name: str,
+        birth_date: str,
+        maiden_name: str = "",
+        family_context: dict | None = None,
     ) -> Person | None:
+        """
+        Ищет дубликаты с использованием унифицированного алгоритма.
+        family_context: dict с ключами 'husband_id', 'wife_id', 'children_ids' из GEDCOM
+        """
         if not (first_name and (last_name or maiden_name)):
             return None
 
-        queryset = Person.objects.filter(tree=tree, first_name__iexact=first_name)
+        # Формируем incoming_relations из контекста семьи GEDCOM
+        incoming_relations = {}
+        if family_context:
+            # В GEDCOM мы пока не знаем, кто из супругов муж/жена, но мы знаем их ID
+            spouses = []
+            if family_context.get("husband_id"):
+                spouses.append(family_context["husband_id"])
+            if family_context.get("wife_id"):
+                spouses.append(family_context["wife_id"])
 
-        if middle_name:
-            queryset = queryset.filter(middle_name__iexact=middle_name)
+            # Для детей: если импортируемая персона является родителем этих детей
+            parent_ids = family_context.get("children_parent_ids", [])
 
-        if birth_date:
-            queryset = queryset.filter(birth_date=birth_date)
+            incoming_relations = {"parent_ids": parent_ids, "spouse_ids": spouses}
 
-        from django.db.models import Q
+        duplicates_with_scores = find_duplicates(
+            tree=tree,
+            first_name=first_name,
+            last_name=last_name or "",
+            middle_name=middle_name or "",
+            birth_date=self._parse_date(birth_date) if birth_date else None,
+            birth_place="",  # GEDCOM парсер пока не передаёт место рождения в эту функцию, но алгоритм готов
+            incoming_relations=incoming_relations if any(incoming_relations.values()) else None,
+        )
 
-        name_conditions = Q()
-        if last_name:
-            name_conditions |= Q(last_name__iexact=last_name) | Q(maiden_name__iexact=last_name)
-        if maiden_name:
-            name_conditions |= Q(last_name__iexact=maiden_name) | Q(maiden_name__iexact=maiden_name)
+        # Возвращаем самый вероятный дубликат (с наивысшим скором), если он есть
+        if duplicates_with_scores:
+            return duplicates_with_scores[0][0]
 
-        if name_conditions:
-            queryset = queryset.filter(name_conditions)
-        else:
-            return None
-
-        return queryset.first()
+        return None

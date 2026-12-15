@@ -6,6 +6,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from genealogy.models import GenderEnum, Person, Relationship, RelationshipTypeEnum
+from genealogy.utils.duplicates import find_duplicates
 
 
 class PersonForm(forms.ModelForm):
@@ -197,52 +198,30 @@ class PersonForm(forms.ModelForm):
         return cleaned_data
 
     def _find_duplicates(self, first_name, middle_name, last_name, birth_date, birth_place):
-        if not self.tree or not first_name:
-            return []
+        """Использует унифицированный алгоритм поиска дубликатов."""
+        # Собираем данные о связях из формы (если они выбраны)
+        incoming_relations = {}
+        father = self.cleaned_data.get("father")
+        mother = self.cleaned_data.get("mother")
 
-        candidates = Person.objects.filter(tree=self.tree).exclude(pk=self.instance.pk if self.instance.pk else None)
-        duplicates = []
+        if father:
+            incoming_relations["father_id"] = father.pk
+        if mother:
+            incoming_relations["mother_id"] = mother.pk
 
-        for person in candidates:
-            score = 0
-            if person.first_name:
-                if person.first_name.lower() == first_name.lower():
-                    score += 3
-                elif person.first_name[0].lower() == first_name[0].lower():
-                    score += 1
+        duplicates_with_scores = find_duplicates(
+            tree=self.tree,
+            first_name=first_name,
+            last_name=last_name or "",
+            middle_name=middle_name or "",
+            birth_date=birth_date,
+            birth_place=birth_place or "",
+            exclude_pk=self.instance.pk if self.instance.pk else None,
+            incoming_relations=incoming_relations if incoming_relations else None,
+        )
 
-            if person.last_name and last_name:
-                if person.last_name.lower() == last_name.lower():
-                    score += 3
-                elif person.last_name[0].lower() == last_name[0].lower():
-                    score += 1
-
-            if person.middle_name and middle_name:
-                if person.middle_name.lower() == middle_name.lower():
-                    score += 2
-                elif person.middle_name[0].lower() == middle_name[0].lower():
-                    score += 1
-
-            if person.birth_date and birth_date:
-                if person.birth_date == birth_date:
-                    score += 4
-                elif person.birth_date.year == birth_date.year:
-                    score += 1
-                else:
-                    score -= 5
-            elif not person.birth_date and not birth_date:
-                score += 1
-
-            if person.birth_place and birth_place:
-                if person.birth_place.lower() == birth_place.lower():
-                    score += 2
-                elif any(word.lower() in person.birth_place.lower() for word in birth_place.split() if len(word) > 3):
-                    score += 1
-
-            if score >= 6:
-                duplicates.append(person)
-
-        return duplicates
+        # Возвращаем только список персон, как ожидал старый код
+        return [dup[0] for dup in duplicates_with_scores]
 
     def save(self, commit=True):
         person = super().save(commit=False)

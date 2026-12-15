@@ -12,7 +12,6 @@ from pathlib import Path
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from genealogy.models import (
@@ -27,6 +26,7 @@ from genealogy.models import (
     Tree,
     TreeCollaborator,
 )
+from genealogy.utils.duplicates import find_duplicates
 
 
 class ImportError(Exception):
@@ -280,6 +280,106 @@ class ImportService:
 
             conflicts = []
 
+            # 🔒 ЭТАП 2: Предварительный сбор данных о связях для умной дедупликации
+            relations_map = {}  # old_id -> {father_id, mother_id, spouse_ids}
+            try:
+                relationships_data = json.loads(zip_file.read("relationships.json"))
+                for rel in relationships_data:
+                    rel_type = rel.get("relationship_type")
+                    from_id = rel.get("from_person_id")
+                    to_id = rel.get("to_person_id")
+
+                    if rel_type in ["biological_parent", "adoptive_parent", "step_parent"]:
+                        # from_id = родитель, to_id = ребёнок
+                        if to_id not in relations_map:
+                            relations_map[to_id] = {"father_id": None, "mother_id": None, "spouse_ids": []}
+
+                        # Нам нужно знать пол родителя, но пока мы не загрузили персон, мы не знаем пол.
+                        # Поэтому сохраним ID, а пол определим позже, или просто сохраним как "parent_id"
+                        # Для упрощения: сохраним оба ID, а find_duplicates разберётся (или мы передадим оба как potential parents)
+                        if "parent_ids" not in relations_map[to_id]:
+                            relations_map[to_id]["parent_ids"] = []
+                        relations_map[to_id]["parent_ids"].append(from_id)
+
+                    elif rel_type == "spouse":
+                        if from_id not in relations_map:
+                            relations_map[from_id] = {"parent_ids": [], "spouse_ids": []}
+                        if to_id not in relations_map:
+                            relations_map[to_id] = {"parent_ids": [], "spouse_ids": []}
+
+                        relations_map[from_id]["spouse_ids"].append(to_id)
+                        relations_map[to_id]["spouse_ids"].append(from_id)
+            except (json.JSONDecodeError, KeyError):
+                pass  # Если файла связей нет, продолжаем без них
+
+            conflicts = []
+
+            for person_data in persons_data:
+                old_id = person_data.get("id")
+                first_name = person_data.get("first_name", "")
+                last_name = person_data.get("last_name", "") or ""
+                middle_name = person_data.get("middle_name", "") or ""
+                birth_date = self._parse_date(person_data.get("birth_date"))
+                birth_place = person_data.get("birth_place", "") or ""
+
+                # Формируем incoming_relations для текущей персоны
+                inc_relations = relations_map.get(old_id, {})
+
+                # Преобразуем parent_ids в father_id/mother_id (упрощённо: передаём как есть,
+                # но в find_duplicates мы немного адаптируем логику, или просто передадим parent_ids)
+                # Для совместимости с текущей сигнатурой find_duplicates:
+                formatted_relations = {
+                    "father_id": inc_relations.get("parent_ids", [None, None])[0]
+                    if inc_relations.get("parent_ids")
+                    else None,
+                    "mother_id": inc_relations.get("parent_ids", [None, None])[1]
+                    if len(inc_relations.get("parent_ids", [])) > 1
+                    else None,
+                    "spouse_ids": inc_relations.get("spouse_ids", []),
+                }
+
+                duplicates_with_scores = find_duplicates(
+                    tree=tree,
+                    first_name=first_name,
+                    last_name=last_name,
+                    middle_name=middle_name,
+                    birth_date=birth_date,
+                    birth_place=birth_place,
+                    incoming_relations=formatted_relations if any(formatted_relations.values()) else None,
+                )
+
+                # Извлекаем только объекты Person для совместимости с остальным кодом
+                duplicates = [dup[0] for dup in duplicates_with_scores]
+
+                if duplicates:
+                    conflicts.append(
+                        {
+                            "old_id": old_id,
+                            "person_data": person_data,
+                            "duplicates": [
+                                {
+                                    "id": dup.pk,
+                                    "full_name": dup.full_name_display,
+                                    "birth_date": dup.birth_date.strftime("%d.%m.%Y") if dup.birth_date else None,
+                                    "death_date": dup.death_date.strftime("%d.%m.%Y") if dup.death_date else None,
+                                    "birth_place": dup.birth_place,
+                                }
+                                for dup in duplicates
+                            ],
+                        }
+                    )
+                else:
+                    conflicts.append(
+                        {
+                            "old_id": old_id,
+                            "person_data": person_data,
+                            "duplicates": [],
+                            "auto_action": "create",
+                        }
+                    )
+
+            return conflicts
+
             for person_data in persons_data:
                 old_id = person_data.get("id")
                 first_name = person_data.get("first_name", "")
@@ -317,52 +417,6 @@ class ImportService:
                     )
 
             return conflicts
-
-    def _find_duplicates(
-        self, tree: Tree, first_name: str, middle_name: str, last_name: str, birth_date
-    ) -> list[Person]:
-        """Ищет потенциальные дубликаты в дереве."""
-        if not first_name:
-            return []
-
-        candidates = Person.objects.filter(tree=tree).exclude(Q(first_name="") & Q(last_name=""))
-        duplicates = []
-
-        for person in candidates:
-            score = 0
-
-            if person.first_name:
-                if person.first_name.lower() == first_name.lower():
-                    score += 3
-                elif person.first_name[0].lower() == first_name[0].lower():
-                    score += 1
-
-            if person.last_name and last_name:
-                if person.last_name.lower() == last_name.lower():
-                    score += 3
-                elif person.last_name[0].lower() == last_name[0].lower():
-                    score += 1
-
-            if person.middle_name and middle_name:
-                if person.middle_name.lower() == middle_name.lower():
-                    score += 2
-                elif person.middle_name[0].lower() == middle_name[0].lower():
-                    score += 1
-
-            if person.birth_date and birth_date:
-                if person.birth_date == birth_date:
-                    score += 4
-                elif person.birth_date.year == birth_date.year:
-                    score += 1
-                else:
-                    score -= 5
-            elif not person.birth_date and not birth_date:
-                score += 1
-
-            if score >= 6:
-                duplicates.append(person)
-
-        return duplicates
 
     def _apply_json_zip_import(self, task: ImportTask, decisions: list[dict]) -> tuple[int, int]:
         """Применяет импорт с учётом решений."""
