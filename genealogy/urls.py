@@ -45,6 +45,8 @@ urlpatterns = [
     path("tree/<int:pk>/export/", views.TreeExportView.as_view(), name="tree_export"),
     path("tree/<int:pk>/export/result/<int:task_pk>/", views.TreeExportResultView.as_view(), name="tree_export_result"),
     path("import/", views.TreeImportView.as_view(), name="tree_import"),
+    path("import/gedcom/", views.GedcomImportView.as_view(), name="gedcom_import"),
+    path("import/gedcom/result/<int:tree_pk>/", views.GedcomImportResultView.as_view(), name="gedcom_import_result"),
     # === Персоны (CRUD) ===
     path("tree/<int:tree_pk>/person/add/", views.PersonCreateView.as_view(), name="person_create"),
     path("person/<int:pk>/", views.PersonDetailView.as_view(), name="person_detail"),
@@ -74,15 +76,7 @@ urlpatterns = [
     ),
     path("import/gedcom/", views.GedcomImportView.as_view(), name="gedcom_import"),
     # Безопасная отдача файлов экспорта
-    path(
-        "export/download/<int:task_pk>/",
-        views.SecureExportFileView.as_view(),
-        name="secure_export_download",
-    ),
+    path("export/download/<int:task_pk>/", views.SecureExportFileView.as_view(), name="secure_export_download"),
     # Безопасная отдача фотографий персон
-    path(
-        "person/<int:person_pk>/photo/",
-        views.SecurePersonPhotoView.as_view(),
-        name="secure_person_photo",
-    ),
+    path("person/<int:person_pk>/photo/", views.SecurePersonPhotoView.as_view(), name="secure_person_photo"),
 ]

@@ -15,7 +15,7 @@ from .export_views import (
     TreeExportView,
     TreeImportView,
 )
-from .gedcom_import_view import GedcomImportView
+from .gedcom_import_view import GedcomImportResultView, GedcomImportView
 from .person_views import (
     LinkRelativeView,
     PersonCreateView,
@@ -48,6 +48,7 @@ from .tree_views import (
 )
 
 __all__ = [
+    "GedcomImportResultView",
     "GedcomImportView",
     "ImportConflictResolutionView",
     "LifeEventCreateView",

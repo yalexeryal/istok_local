@@ -104,20 +104,27 @@ class GedcomImportView(LoginRequiredMixin, View):
             # Импортируем данные
             result = self._import_data(tree, parsed_data)
 
+            # 🔒 НОВОЕ: Сохраняем детальный лог в сессию для страницы отчёта
+            request.session["gedcom_import_report"] = result["import_log"]
+            request.session["gedcom_import_stats"] = {
+                "persons_created": result["persons_created"],
+                "relationships_created": result["relationships_created"],
+                "duplicates_skipped": result["duplicates_skipped"],
+                "relationships_skipped": result["relationships_skipped"],
+            }
+
             messages.success(
                 request,
-                f'✅ Данные успешно импортированы в дерево "{tree.name}"! '
-                f"Создано: {result['persons_created']} персон, "
-                f"{result['relationships_created']} связей. "
-                f"Пропущено дубликатов: {result['duplicates_skipped']}. "
-                f"Пропущено некорректных связей (циклы/ошибки): {result.get('relationships_skipped', 0)}.",
+                f"✅ Импорт завершён! Создано: {result['persons_created']} персон, "
+                f"{result['relationships_created']} связей. Пропущено дубликатов: {result['duplicates_skipped']}.",
             )
 
             if result["warnings"]:
                 for warning in result["warnings"][:5]:
                     messages.warning(request, warning)
 
-            return redirect("genealogy:tree_detail", pk=tree.pk)
+            # 🔒 НОВОЕ: Перенаправляем на страницу детального отчёта вместо tree_detail
+            return redirect("genealogy:gedcom_import_result", tree_pk=tree.pk)
 
         except Exception as e:
             messages.error(request, f"Ошибка при импорте: {e!s}")
@@ -131,19 +138,25 @@ class GedcomImportView(LoginRequiredMixin, View):
     def _import_data(self, tree: Tree, parsed_data: dict) -> dict:
         """
         Импортирует распарсенные данные в базу данных.
-        Возвращает статистику импорта.
+        Возвращает статистику и детальный лог импорта.
         """
         persons_created = 0
         relationships_created = 0
         duplicates_skipped = 0
+        skipped_relationships = 0
         warnings = []
+
+        # 🔒 НОВОЕ: Детальный лог для отчёта
+        import_log = {
+            "created": [],
+            "duplicates": [],
+        }
 
         # Маппинг: GEDCOM ID -> Django Person ID
         gedcom_to_person = {}
 
         # === 1. Создаём персон ===
         for person_data in parsed_data["persons"]:
-            # Находим семейный контекст для этой персоны (если она участвует в семье)
             fam_context = None
             for fam in parsed_data["families"]:
                 if (
@@ -167,9 +180,20 @@ class GedcomImportView(LoginRequiredMixin, View):
                 family_context=fam_context,
             )
 
+            imported_name = f"{person_data['first_name']} {person_data.get('last_name', '')}".strip()
+
             if existing:
                 gedcom_to_person[person_data["gedcom_id"]] = existing.pk
                 duplicates_skipped += 1
+                # 🔒 НОВОЕ: Записываем в лог пропущенного дубликата
+                import_log["duplicates"].append(
+                    {
+                        "gedcom_id": person_data["gedcom_id"],
+                        "imported_name": imported_name,
+                        "existing_name": existing.full_name_display,
+                        "existing_pk": existing.pk,
+                    }
+                )
                 continue
 
             # Определяем пол
@@ -194,22 +218,22 @@ class GedcomImportView(LoginRequiredMixin, View):
                 notes=person_data["notes"],
             )
 
-            # 🔍 ВРЕМЕННЫЙ ЛОГ: чтобы увидеть, кто именно создаётся повторно
-            print(
-                f"🔍 DEBUG CREATED: '{person.first_name}' '{person.last_name}' | Дата: {person.birth_date} | GEDCOM ID: {person_data['gedcom_id']}"
-            )
-
             gedcom_to_person[person_data["gedcom_id"]] = person.pk
             persons_created += 1
+            # 🔒 НОВОЕ: Записываем в лог созданную персону
+            import_log["created"].append(
+                {
+                    "gedcom_id": person_data["gedcom_id"],
+                    "name": person.full_name_display,
+                    "pk": person.pk,
+                }
+            )
 
         # === 2. Создаём связи ===
-        skipped_relationships = 0  # Счётчик пропущенных некорректных связей
-
         for family_data in parsed_data["families"]:
             husband_id = gedcom_to_person.get(family_data["husband_gedcom_id"])
             wife_id = gedcom_to_person.get(family_data["wife_gedcom_id"])
 
-            # Связь "Супруги"
             if (
                 husband_id
                 and wife_id
@@ -227,16 +251,13 @@ class GedcomImportView(LoginRequiredMixin, View):
                     )
                     relationships_created += 1
                 except ValidationError:
-                    # Молча пропускаем связи, создающие циклы или другие нарушения целостности
                     skipped_relationships += 1
 
-            # Связи "Родитель -> Ребёнок"
             children_ids = [
                 gedcom_to_person.get(cid) for cid in family_data["children_gedcom_ids"] if gedcom_to_person.get(cid)
             ]
 
             for child_id in children_ids:
-                # Отец -> Ребёнок
                 if (
                     husband_id
                     and husband_id != child_id
@@ -256,7 +277,6 @@ class GedcomImportView(LoginRequiredMixin, View):
                     except ValidationError:
                         skipped_relationships += 1
 
-                # Мать -> Ребёнок
                 if (
                     wife_id
                     and wife_id != child_id
@@ -280,8 +300,9 @@ class GedcomImportView(LoginRequiredMixin, View):
             "persons_created": persons_created,
             "relationships_created": relationships_created,
             "duplicates_skipped": duplicates_skipped,
-            "relationships_skipped": skipped_relationships,  # ← ДОБАВЛЕНО
+            "relationships_skipped": skipped_relationships,
             "warnings": warnings,
+            "import_log": import_log,  # 🔒 НОВОЕ: Возвращаем детальный лог
         }
 
     def _find_duplicate(
@@ -319,3 +340,29 @@ class GedcomImportView(LoginRequiredMixin, View):
             return duplicates_with_scores[0][0]
 
         return None
+
+
+class GedcomImportResultView(LoginRequiredMixin, View):
+    """View для отображения детального отчёта об импорте GEDCOM."""
+
+    template_name = "genealogy/gedcom_import_result.html"
+
+    def get(self, request, tree_pk):
+        # Извлекаем данные из сессии и сразу удаляем их, чтобы не засорять память
+        report = request.session.pop("gedcom_import_report", None)
+        stats = request.session.pop("gedcom_import_stats", None)
+
+        # Если данных в сессии нет (например, пользователь обновил страницу),
+        # просто перенаправляем его в дерево
+        if not report or not stats:
+            return redirect("genealogy:tree_detail", pk=tree_pk)
+
+        return render(
+            request,
+            self.template_name,
+            {
+                "tree_pk": tree_pk,
+                "stats": stats,
+                "report": report,
+            },
+        )
