@@ -92,6 +92,9 @@ def find_duplicates(
                 matched_fields.append("last_name")
             elif person.last_name[0].lower() == last_name[0].lower():
                 score += 1
+        elif not person.last_name and not last_name:
+            score += 1  # 🔒 НОВОЕ: Совпадение пустых фамилий (важно для неполных записей)
+            matched_fields.append("last_name_empty")
 
         # 3. Отчество
         if person.middle_name and middle_name:
@@ -100,19 +103,36 @@ def find_duplicates(
                 matched_fields.append("middle_name")
             elif person.middle_name[0].lower() == middle_name[0].lower():
                 score += 1
+        elif not person.middle_name and not middle_name:
+            score += 1  # 🔒 НОВОЕ: Совпадение пустых отчеств
+            matched_fields.append("middle_name_empty")
 
         # 4. Дата рождения
         if person.birth_date and birth_date:
-            if person.birth_date == birth_date:
+            p_bd_str = (
+                person.birth_date.strftime("%Y-%m-%d")
+                if hasattr(person.birth_date, "strftime")
+                else str(person.birth_date)
+            )
+            bd_str = birth_date.strftime("%Y-%m-%d") if hasattr(birth_date, "strftime") else str(birth_date)
+
+            if p_bd_str == bd_str:
                 score += 4
                 matched_fields.append("birth_date_exact")
-            elif person.birth_date.year == birth_date.year:
-                score += 1
-                matched_fields.append("birth_date_year")
             else:
-                score -= 5
+                try:
+                    p_year = int(p_bd_str[:4])
+                    b_year = int(bd_str[:4])
+                    if p_year == b_year:
+                        score += 1
+                        matched_fields.append("birth_date_year")
+                    else:
+                        score -= 5
+                except (ValueError, IndexError):
+                    score -= 5
         elif not person.birth_date and not birth_date:
-            score += 1
+            score += 1  # Уже было, но теперь работает в связке с пустыми фамилией/отчеством
+            matched_fields.append("birth_date_empty")
 
         # 5. Место рождения
         if person.birth_place and birth_place:

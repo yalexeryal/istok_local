@@ -7,6 +7,7 @@ import tempfile
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -108,7 +109,8 @@ class GedcomImportView(LoginRequiredMixin, View):
                 f'✅ Данные успешно импортированы в дерево "{tree.name}"! '
                 f"Создано: {result['persons_created']} персон, "
                 f"{result['relationships_created']} связей. "
-                f"Пропущено дубликатов: {result['duplicates_skipped']}.",
+                f"Пропущено дубликатов: {result['duplicates_skipped']}. "
+                f"Пропущено некорректных связей (циклы/ошибки): {result.get('relationships_skipped', 0)}.",
             )
 
             if result["warnings"]:
@@ -141,8 +143,6 @@ class GedcomImportView(LoginRequiredMixin, View):
 
         # === 1. Создаём персон ===
         for person_data in parsed_data["persons"]:
-            # Проверяем на дубликаты (по ФИО + дата рождения)
-            # Проверяем на дубликаты (по ФИО + дата рождения)
             # Находим семейный контекст для этой персоны (если она участвует в семье)
             fam_context = None
             for fam in parsed_data["families"]:
@@ -153,9 +153,7 @@ class GedcomImportView(LoginRequiredMixin, View):
                     fam_context = {
                         "husband_id": fam["husband_gedcom_id"],
                         "wife_id": fam["wife_gedcom_id"],
-                        "children_parent_ids": fam[
-                            "children_gedcom_ids"
-                        ],  # Упрощённо: передаём детей как признак родительства
+                        "children_parent_ids": fam["children_gedcom_ids"],
                     }
                     break
 
@@ -184,7 +182,7 @@ class GedcomImportView(LoginRequiredMixin, View):
                 first_name=person_data["first_name"],
                 last_name=person_data["last_name"],
                 middle_name=person_data["middle_name"],
-                maiden_name=person_data.get("maiden_name", ""),  # ← ДОБАВЛЕНО
+                maiden_name=person_data.get("maiden_name", ""),
                 gender=gender,
                 birth_date=person_data["birth_date"],
                 is_birth_date_approx=person_data.get("birth_date_approx", False),
@@ -196,10 +194,17 @@ class GedcomImportView(LoginRequiredMixin, View):
                 notes=person_data["notes"],
             )
 
+            # 🔍 ВРЕМЕННЫЙ ЛОГ: чтобы увидеть, кто именно создаётся повторно
+            print(
+                f"🔍 DEBUG CREATED: '{person.first_name}' '{person.last_name}' | Дата: {person.birth_date} | GEDCOM ID: {person_data['gedcom_id']}"
+            )
+
             gedcom_to_person[person_data["gedcom_id"]] = person.pk
             persons_created += 1
 
         # === 2. Создаём связи ===
+        skipped_relationships = 0  # Счётчик пропущенных некорректных связей
+
         for family_data in parsed_data["families"]:
             husband_id = gedcom_to_person.get(family_data["husband_gedcom_id"])
             wife_id = gedcom_to_person.get(family_data["wife_gedcom_id"])
@@ -208,17 +213,22 @@ class GedcomImportView(LoginRequiredMixin, View):
             if (
                 husband_id
                 and wife_id
+                and husband_id != wife_id
                 and not Relationship.objects.filter(
                     from_person_id=husband_id, to_person_id=wife_id, relationship_type=RelationshipTypeEnum.SPOUSE
                 ).exists()
             ):
-                Relationship.objects.create(
-                    from_person_id=husband_id,
-                    to_person_id=wife_id,
-                    relationship_type=RelationshipTypeEnum.SPOUSE,
-                    start_date=family_data["marriage_date"],
-                )
-                relationships_created += 1
+                try:
+                    Relationship.objects.create(
+                        from_person_id=husband_id,
+                        to_person_id=wife_id,
+                        relationship_type=RelationshipTypeEnum.SPOUSE,
+                        start_date=family_data["marriage_date"],
+                    )
+                    relationships_created += 1
+                except ValidationError:
+                    # Молча пропускаем связи, создающие циклы или другие нарушения целостности
+                    skipped_relationships += 1
 
             # Связи "Родитель -> Ребёнок"
             children_ids = [
@@ -229,39 +239,48 @@ class GedcomImportView(LoginRequiredMixin, View):
                 # Отец -> Ребёнок
                 if (
                     husband_id
+                    and husband_id != child_id
                     and not Relationship.objects.filter(
                         from_person_id=husband_id,
                         to_person_id=child_id,
                         relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT,
                     ).exists()
                 ):
-                    Relationship.objects.create(
-                        from_person_id=husband_id,
-                        to_person_id=child_id,
-                        relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT,
-                    )
-                    relationships_created += 1
+                    try:
+                        Relationship.objects.create(
+                            from_person_id=husband_id,
+                            to_person_id=child_id,
+                            relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT,
+                        )
+                        relationships_created += 1
+                    except ValidationError:
+                        skipped_relationships += 1
 
                 # Мать -> Ребёнок
                 if (
                     wife_id
+                    and wife_id != child_id
                     and not Relationship.objects.filter(
                         from_person_id=wife_id,
                         to_person_id=child_id,
                         relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT,
                     ).exists()
                 ):
-                    Relationship.objects.create(
-                        from_person_id=wife_id,
-                        to_person_id=child_id,
-                        relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT,
-                    )
-                    relationships_created += 1
+                    try:
+                        Relationship.objects.create(
+                            from_person_id=wife_id,
+                            to_person_id=child_id,
+                            relationship_type=RelationshipTypeEnum.BIOLOGICAL_PARENT,
+                        )
+                        relationships_created += 1
+                    except ValidationError:
+                        skipped_relationships += 1
 
         return {
             "persons_created": persons_created,
             "relationships_created": relationships_created,
             "duplicates_skipped": duplicates_skipped,
+            "relationships_skipped": skipped_relationships,  # ← ДОБАВЛЕНО
             "warnings": warnings,
         }
 
@@ -277,34 +296,22 @@ class GedcomImportView(LoginRequiredMixin, View):
     ) -> Person | None:
         """
         Ищет дубликаты с использованием унифицированного алгоритма.
-        family_context: dict с ключами 'husband_id', 'wife_id', 'children_ids' из GEDCOM
+        Для GEDCOM-импорта проверка связей не используется (GEDCOM ID ≠ Django ID).
         """
-        if not (first_name and (last_name or maiden_name)):
+        # 🔒 ИСПРАВЛЕНИЕ: Ищем дубликаты даже для персон без фамилии (по имени + дате рождения)
+        if not first_name:
             return None
 
-        # Формируем incoming_relations из контекста семьи GEDCOM
-        incoming_relations = {}
-        if family_context:
-            # В GEDCOM мы пока не знаем, кто из супругов муж/жена, но мы знаем их ID
-            spouses = []
-            if family_context.get("husband_id"):
-                spouses.append(family_context["husband_id"])
-            if family_context.get("wife_id"):
-                spouses.append(family_context["wife_id"])
-
-            # Для детей: если импортируемая персона является родителем этих детей
-            parent_ids = family_context.get("children_parent_ids", [])
-
-            incoming_relations = {"parent_ids": parent_ids, "spouse_ids": spouses}
-
+        # 🔒 УПРОЩЕНИЕ: Не передаём incoming_relations для GEDCOM,
+        # так как GEDCOM ID (строки) не совпадают с Django ID (числа)
         duplicates_with_scores = find_duplicates(
             tree=tree,
             first_name=first_name,
             last_name=last_name or "",
             middle_name=middle_name or "",
-            birth_date=self._parse_date(birth_date) if birth_date else None,
-            birth_place="",  # GEDCOM парсер пока не передаёт место рождения в эту функцию, но алгоритм готов
-            incoming_relations=incoming_relations if any(incoming_relations.values()) else None,
+            birth_date=birth_date,  # Строка из парсера или None
+            birth_place="",
+            incoming_relations=None,  # ← КЛЮЧЕВОЕ ИЗМЕНЕНИЕ: отключаем проверку связей
         )
 
         # Возвращаем самый вероятный дубликат (с наивысшим скором), если он есть
