@@ -4,6 +4,7 @@ Views (обработчики запросов) приложения genealogy.
 
 from .api_views import TreeAncestorsAPI, TreeHierarchyAPI, TreeStatisticsAPI, UpcomingEventsAPI
 from .auth_views import RegisterView, WelcomeView
+from .duplicate_views import DuplicateMergeView, DuplicateReviewView
 from .event_views import (
     LifeEventCreateView,
     LifeEventDeleteView,
@@ -48,6 +49,8 @@ from .tree_views import (
 )
 
 __all__ = [
+    "DuplicateMergeView",
+    "DuplicateReviewView",
     "GedcomImportResultView",
     "GedcomImportView",
     "ImportConflictResolutionView",

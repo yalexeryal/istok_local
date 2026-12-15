@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Поиск дубликатов — {{ tree.name }} — Исток{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Заголовок -->
+    <div class="mb-6 flex items-center justify-between flex-wrap gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">🔍 Поиск дубликатов</h1>
+            <p class="mt-1 text-gray-600">Дерево: <strong>{{ tree.name }}</strong></p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+            <a href="{% url 'genealogy:tree_detail' tree.pk %}"
+               class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition font-medium">
+                ← К дереву
+            </a>
+            <a href="{% url 'genealogy:duplicate_review' tree.pk %}"
+               class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition font-medium">
+                🔄 Пересканировать
+            </a>
+        </div>
+    </div>
+
+    <!-- Сводная статистика -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-center">
+            <div class="text-3xl font-bold text-yellow-700">{{ total_groups }}</div>
+            <div class="text-sm text-yellow-800 font-medium">Групп с возможными дубликатами</div>
+        </div>
+        <div class="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
+            <div class="text-3xl font-bold text-orange-700">{{ total_pairs }}</div>
+            <div class="text-sm text-orange-800 font-medium">Пар для проверки</div>
+        </div>
+    </div>
+
+    {% if total_pairs == 0 %}
+        <!-- Поздравление, если дубликатов не найдено -->
+        <div class="bg-green-50 border border-green-200 rounded-lg p-8 text-center">
+            <div class="text-6xl mb-4">🎉</div>
+            <h2 class="text-2xl font-bold text-green-900 mb-2">Дубликаты не найдены!</h2>
+            <p class="text-green-800">
+                Алгоритм проверил всех персон в дереве с учётом имён, дат и семейных связей.
+                Все записи уникальны.
+            </p>
+        </div>
+    {% else %}
+        <!-- Информационный блок -->
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+            <h3 class="text-sm font-semibold text-blue-900 mb-2">💡 Как читать результаты</h3>
+            <ul class="text-sm text-blue-800 space-y-1">
+                <li>• <strong>Зелёные причины</strong> — сигналы, подтверждающие, что это один и тот же человек</li>
+                <li>• <strong>Красные причины</strong> — сигналы, указывающие, что это разные люди (например, разные родители)</li>
+                <li>• Чем выше <strong>скоринг</strong>, тем больше вероятность дубликата</li>
+            </ul>
+        </div>
+
+        <!-- Список групп -->
+        <div class="space-y-6">
+            {% for group in duplicate_groups %}
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <div class="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <h2 class="font-semibold text-gray-900">
+                        📁 Группа: <span class="text-blue-700">{{ group.key|title }}</span>
+                    </h2>
+                    <span class="text-sm text-gray-500">{{ group.pairs|length }} {{ group.pairs|length|pluralize:"пара,пары,пар" }} для проверки</span>
+                </div>
+
+                <div class="divide-y divide-gray-100">
+                    {% for pair in group.pairs %}
+                    <div class="p-4 hover:bg-gray-50 transition">
+                        <!-- Две карточки персон -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                            <!-- Персона 1 -->
+                            <div class="bg-white border border-gray-200 rounded-lg p-3">
+                                <div class="flex items-start justify-between mb-2">
+                                    <h3 class="font-bold text-gray-900">{{ pair.person1.full_name_display }}</h3>
+                                    <span class="text-xs text-gray-500">ID: {{ pair.person1.pk }}</span>
+                                </div>
+                                <div class="text-sm text-gray-600 space-y-1">
+                                    {% if pair.person1.birth_date %}
+                                        <div>📅 Род.: {{ pair.person1.birth_date|date:"d.m.Y" }}{% if pair.person1.is_birth_date_approx %} (прибл.){% endif %}</div>
+                                    {% endif %}
+                                    {% if pair.person1.death_date %}
+                                        <div>✝️ Ум.: {{ pair.person1.death_date|date:"d.m.Y" }}</div>
+                                    {% endif %}
+                                    {% if pair.person1.birth_place %}
+                                        <div>📍 {{ pair.person1.birth_place }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Персона 2 -->
+                            <div class="bg-white border border-gray-200 rounded-lg p-3">
+                                <div class="flex items-start justify-between mb-2">
+                                    <h3 class="font-bold text-gray-900">{{ pair.person2.full_name_display }}</h3>
+                                    <span class="text-xs text-gray-500">ID: {{ pair.person2.pk }}</span>
+                                </div>
+                                <div class="text-sm text-gray-600 space-y-1">
+                                    {% if pair.person2.birth_date %}
+                                        <div>📅 Род.: {{ pair.person2.birth_date|date:"d.m.Y" }}{% if pair.person2.is_birth_date_approx %} (прибл.){% endif %}</div>
+                                    {% endif %}
+                                    {% if pair.person2.death_date %}
+                                        <div>✝️ Ум.: {{ pair.person2.death_date|date:"d.m.Y" }}</div>
+                                    {% endif %}
+                                    {% if pair.person2.birth_place %}
+                                        <div>📍 {{ pair.person2.birth_place }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Скоринг и причины -->
+                        <div class="bg-gray-50 rounded-lg p-3 mb-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm font-semibold text-gray-700">
+                                    Скоринг: <span class="text-lg font-bold {% if pair.score >= 10 %}text-red-600{% elif pair.score >= 7 %}text-orange-600{% else %}text-yellow-600{% endif %}">{{ pair.score }}</span>
+                                </span>
+                                {% if pair.score >= 10 %}
+                                    <span class="text-xs bg-red-100 text-red-800 px-2 py-1 rounded">Очень вероятно дубликат</span>
+                                {% elif pair.score >= 7 %}
+                                    <span class="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded">Вероятно дубликат</span>
+                                {% else %}
+                                    <span class="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Возможно дубликат</span>
+                                {% endif %}
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                {% for reason in pair.reasons %}
+                                    {% if "Разные" in reason or "не дубликат" in reason %}
+                                        <span class="text-xs bg-red-50 text-red-700 border border-red-200 px-2 py-1 rounded">❌ {{ reason }}</span>
+                                    {% elif "Общие" in reason or "Совпадает" in reason %}
+                                        <span class="text-xs bg-green-50 text-green-700 border border-green-200 px-2 py-1 rounded">✅ {{ reason }}</span>
+                                    {% elif "отсутствуют" in reason %}
+                                        <span class="text-xs bg-gray-50 text-gray-700 border border-gray-200 px-2 py-1 rounded">⚪ {{ reason }}</span>
+                                    {% else %}
+                                        <span class="text-xs bg-blue-50 text-blue-700 border border-blue-200 px-2 py-1 rounded">ℹ️ {{ reason }}</span>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                                                <!-- Кнопки действий -->
+                        <div class="flex gap-2 flex-wrap items-center">
+                            <a href="{% url 'genealogy:person_detail' pair.person1.pk %}"
+                               class="text-xs px-3 py-1.5 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition">
+                                👤 Открыть {{ pair.person1.first_name }}
+                            </a>
+                            <a href="{% url 'genealogy:person_detail' pair.person2.pk %}"
+                               class="text-xs px-3 py-1.5 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition">
+                                👤 Открыть {{ pair.person2.first_name }}
+                            </a>
+
+                            <!-- Форма слияния -->
+                            <form method="post" action="{% url 'genealogy:duplicate_merge' tree.pk %}"
+                                  class="ml-auto"
+                                  onsubmit="return confirm('Вы уверены, что хотите объединить этих персон? Все связи и события дубликата будут перенесены на основную персону, а дубликат удалён.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="main_pk" value="{{ pair.person1.pk }}">
+                                <input type="hidden" name="duplicate_pk" value="{{ pair.person2.pk }}">
+                                <button type="submit"
+                                        class="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 transition font-medium shadow-sm">
+                                    🔄 Объединить ({{ pair.person2.first_name }} → {{ pair.person1.first_name }})
+                                </button>
+                            </form>
+                        }
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

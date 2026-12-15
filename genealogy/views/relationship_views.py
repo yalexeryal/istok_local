@@ -121,4 +121,4 @@ class RelationshipDeleteView(LoginRequiredMixin, DeleteView):
         return response
 
     def get_success_url(self):
-        return reverse("genealogy:tree_detail", kwargs={"pk": self.tree.pk})
+        return reverse("genealogy:person_detail", kwargs={"pk": self.object.from_person.pk})

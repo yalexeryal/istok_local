@@ -34,6 +34,10 @@
                    class="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 transition font-medium">
                     📊 Статистика
                 </a>
+                <a href="{% url 'genealogy:duplicate_review' tree.pk %}"
+                   class="px-4 py-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 transition font-medium">
+                   🔍 Найти дубликаты
+                </a>
                 <a href="{% url 'genealogy:tree_audit_log' tree.pk %}"
                    class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition font-medium">
                     🔔 История

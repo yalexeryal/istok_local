@@ -33,6 +33,8 @@ urlpatterns = [
     path("tree/add/", views.TreeCreateView.as_view(), name="tree_create"),
     path("tree/<int:pk>/", views.TreeDetailView.as_view(), name="tree_detail"),
     path("tree/<int:tree_pk>/export-csv/", views.TreeKinshipExportView.as_view(), name="tree_export_csv"),
+    path("tree/<int:tree_pk>/duplicates/", views.DuplicateReviewView.as_view(), name="duplicate_review"),
+    path("tree/<int:tree_pk>/duplicates/merge/", views.DuplicateMergeView.as_view(), name="duplicate_merge"),
     # === API ===
     path("api/tree/<int:pk>/data/", views.tree_data_api, name="tree_data_api"),
     path("api/tree/<int:tree_pk>/hierarchy/", views.TreeHierarchyAPI.as_view(), name="tree_hierarchy_api"),
