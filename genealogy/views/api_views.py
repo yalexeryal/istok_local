@@ -65,6 +65,7 @@ class TreeHierarchyAPI(LoginRequiredMixin, View):
             "death_date",
             "is_birth_date_approx",
             "is_death_date_approx",
+            "is_deceased",
             "photo",
         )
 
@@ -86,6 +87,7 @@ class TreeHierarchyAPI(LoginRequiredMixin, View):
                     "death_date": p["death_date"].isoformat() if p["death_date"] else None,
                     "is_birth_date_approx": p["is_birth_date_approx"],
                     "is_death_date_approx": p["is_death_date_approx"],
+                    "is_deceased": p["is_deceased"],
                     "photo_url": photo_url,
                 }
             )

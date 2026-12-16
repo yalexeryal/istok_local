@@ -174,7 +174,9 @@ function calculateAge(birthDate, deathDate) {
 function prepareElements(data) {
     if (!data || !data.nodes) return [];
     const nodes = data.nodes.map(n => {
-        const isDead = n.death_date && n.death_date !== "null" && n.death_date !== "";
+        // 🔒 ИСПРАВЛЕНИЕ: учитываем как дату смерти, так и явный флаг is_deceased
+        const isDead = n.is_deceased === true || (n.death_date && n.death_date !== "null" && n.death_date !== "");
+
         let line1 = n.last_name || "";
         if (n.maiden_name && n.maiden_name !== "null" && String(n.maiden_name).trim() !== "") {
             line1 += ` (${n.maiden_name})`;
@@ -184,13 +186,23 @@ function prepareElements(data) {
 
         const birthFormatted = formatDate(n.birth_date, n.is_birth_date_approx);
         const deathFormatted = isDead ? formatDate(n.death_date, n.is_death_date_approx) : "";
-        const age = calculateAge(n.birth_date, n.death_date);
+
+        // Рассчитываем возраст только если есть дата смерти или человек жив
+        const age = isDead && !n.death_date ? null : calculateAge(n.birth_date, n.death_date);
 
         let line3 = "";
-        if (birthFormatted !== "?" || deathFormatted) {
+        if (birthFormatted !== "?" || deathFormatted || isDead) {
             line3 = birthFormatted;
-            if (deathFormatted) line3 += ` - ${deathFormatted}`;
-            if (age !== null) line3 += ` • ${age} ${getAgeWord(age)}`;
+            if (deathFormatted) {
+                line3 += ` - ${deathFormatted}`;
+                if (age !== null) line3 += ` • ${age} ${getAgeWord(age)}`;
+            } else if (isDead) {
+                // Умер, но дата неизвестна
+                line3 += " († дата неизвестна)";
+            } else {
+                // Жив, показываем возраст
+                if (age !== null) line3 += ` • ${age} ${getAgeWord(age)}`;
+            }
         } else {
             line3 = "?";
         }
@@ -200,9 +212,10 @@ function prepareElements(data) {
                 id: String(n.id),
                 label: `${line1}\n${line2}\n${line3}`,
                 gender: n.gender || "unknown",
-                death_date: n.death_date
+                death_date: n.death_date,
+                is_deceased: n.is_deceased // Передаём флаг дальше
             },
-            classes: isDead ? 'dead' : ''
+            classes: isDead ? 'dead' : '' // Это применит чёрную рамку и серый фон
         };
     });
 
@@ -504,7 +517,10 @@ function createArcPath(cx, cy, innerRadius, outerRadius, startAngle, endAngle) {
 }
 
 function showPersonSidebar(personId, data) {
-    const isDead = data.death_date && data.death_date !== "null" && data.death_date !== "";
+    // 🔒 ИСПРАВЛЕНИЕ: Учитываем и дату смерти, и явный флаг is_deceased
+    const hasDeathDate = data.death_date && data.death_date !== "null" && data.death_date !== "";
+    const isDead = data.is_deceased === true || hasDeathDate;
+
     const isCenter = personId === currentCenterPersonId;
     const sidebar = document.getElementById('person-sidebar');
     const sidebarContent = document.getElementById('sidebar-content');
@@ -515,14 +531,30 @@ function showPersonSidebar(personId, data) {
         return new Date(dateStr).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'});
     };
 
+    // 🔒 ИСПРАВЛЕНИЕ: Корректный расчет возраста или статуса для умерших без даты
     let ageText = '';
     if (data.birth_date && data.birth_date !== "null") {
         const birth = new Date(data.birth_date);
-        const end = isDead && data.death_date ? new Date(data.death_date) : new Date();
-        let age = end.getFullYear() - birth.getFullYear();
-        const m = end.getMonth() - birth.getMonth();
-        if (m < 0 || (m === 0 && end.getDate() < birth.getDate())) age--;
-        ageText = `${age} ${isDead ? '(на момент смерти)' : '(жив(а))'}`;
+
+        if (isDead && !hasDeathDate) {
+            ageText = "Возраст на момент смерти неизвестен";
+        } else {
+            const end = hasDeathDate ? new Date(data.death_date) : new Date();
+            let age = end.getFullYear() - birth.getFullYear();
+            const m = end.getMonth() - birth.getMonth();
+            if (m < 0 || (m === 0 && end.getDate() < birth.getDate())) age--;
+            ageText = `${age} ${isDead ? '(на момент смерти)' : '(жив(а))'}`;
+        }
+    }
+
+    // 🔒 ИСПРАВЛЕНИЕ: Формируем правильный текст статуса
+    let deathStatusText = '';
+    if (isDead) {
+        if (hasDeathDate) {
+            deathStatusText = '<div class="text-sm text-gray-500 mt-1">✝ Умер(ла)</div>';
+        } else {
+            deathStatusText = '<div class="text-sm text-red-600 mt-1 font-medium">✝ Умер(ла), дата неизвестна</div>';
+        }
     }
 
     sidebarContent.innerHTML = `
@@ -532,7 +564,7 @@ function showPersonSidebar(personId, data) {
             </div>
             <div class="text-center">
                 <h2 class="text-2xl font-bold text-gray-900">${escapeHtml(data.label)}</h2>
-                ${isDead ? '<div class="text-sm text-gray-500 mt-1">✝ Умер(ла)</div>' : ''}
+                ${deathStatusText}
                 ${isCenter ? '<div class="inline-block mt-2 px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full border border-yellow-300">⭐ Центральная персона</div>' : ''}
             </div>
             <div class="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
