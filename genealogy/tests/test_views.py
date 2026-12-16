@@ -456,7 +456,8 @@ class RelationshipCRUDViewsTest(TestCase):
         """Успешное удаление связи."""
         self.client.login(username="testuser", password="pass123")
         response = self.client.post(reverse("genealogy:relationship_delete", args=[self.relationship.pk]))
-        self.assertRedirects(response, reverse("genealogy:tree_detail", args=[self.tree.pk]))
+        # Теперь после удаления связи пользователь возвращается в карточку персоны (from_person)
+        self.assertRedirects(response, reverse("genealogy:person_detail", args=[self.person1.pk]))  # ← ИЗМЕНЕНО
         self.assertEqual(Relationship.objects.filter(pk=self.relationship.pk).count(), 0)
 
 
