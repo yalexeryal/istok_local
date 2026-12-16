@@ -209,10 +209,11 @@ def create_spouse_relationship(
     request=None,
 ) -> PersonLinkResult:
     """
-    Создаёт связь супруги + автоматическое событие МАРРИДЖ.
+    Создаёт двустороннюю связь супруги + автоматическое событие МАРРИДЖ для обоих.
     """
     try:
         with transaction.atomic():
+            # 1. Создаём прямую связь (A -> B)
             rel, created = Relationship.objects.get_or_create(
                 from_person=person_a,
                 to_person=person_b,
@@ -222,6 +223,17 @@ def create_spouse_relationship(
             if created:
                 _log_relationship(tree, user, rel, "CREATE", person_a, person_b, request)
 
+            # 2. 🔒 ИСПРАВЛЕНИЕ: Создаём зеркальную связь (B -> A), чтобы оба видели друг друга
+            rel_reverse, created_reverse = Relationship.objects.get_or_create(
+                from_person=person_b,
+                to_person=person_a,
+                relationship_type=RelationshipTypeEnum.SPOUSE,
+                defaults={"created_by": user, "is_current": True, "start_date": marriage_date or None},
+            )
+            if created_reverse:
+                _log_relationship(tree, user, rel_reverse, "CREATE", person_b, person_a, request)
+
+            # 3. Создаём события брака для обоих супругов (этот код уже был правильным)
             for spouse, related in [(person_a, person_b), (person_b, person_a)]:
                 LifeEvent.objects.get_or_create(
                     person=spouse,
@@ -234,6 +246,7 @@ def create_spouse_relationship(
                         "created_by": user,
                     },
                 )
+
     except ValidationError as e:
         return PersonLinkResult(
             success=False,
@@ -243,7 +256,7 @@ def create_spouse_relationship(
 
     return PersonLinkResult(
         success=True,
-        message=f'Супруг(а) "{person_b.full_name_display}" успешно создан(а).',
+        message=f'Супруг(а) "{person_b.full_name_display}" успешно добавлен(а).',
         relationship=rel,
     )
 

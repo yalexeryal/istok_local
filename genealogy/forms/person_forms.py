@@ -33,6 +33,28 @@ class PersonForm(forms.ModelForm):
         ),
     )
 
+    # 🔒 Поля для брака (не сохраняются в модель Person, но передаются в create_spouse_relationship)
+    marriage_date = forms.DateField(
+        required=False,
+        label="Дата брака",
+        widget=forms.DateInput(
+            attrs={
+                "type": "date",
+                "class": "w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500",
+            }
+        ),
+    )
+    marriage_place = forms.CharField(
+        required=False,
+        label="Место брака",
+        widget=forms.TextInput(
+            attrs={
+                "class": "w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500",
+                "placeholder": "Например: г. Москва, ЗАГС №1",
+            }
+        ),
+    )
+
     class Meta:
         model = Person
         fields = [
@@ -127,6 +149,10 @@ class PersonForm(forms.ModelForm):
         }
 
     def __init__(self, *args, tree=None, user=None, **kwargs):
+        # 🔒 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: Извлекаем show_marriage_fields из kwargs ДО вызова super()
+        # Если его там нет, по умолчанию будет False
+        self.show_marriage_fields = kwargs.pop("show_marriage_fields", False)
+
         super().__init__(*args, **kwargs)
         self.tree = tree
         self.user = user
@@ -166,6 +192,11 @@ class PersonForm(forms.ModelForm):
         self.fields["gender"].required = True
         if self.instance.gender and self.instance.gender != GenderEnum.FEMALE:
             self.fields["maiden_name"].help_text = "Доступно только для женщин"
+
+        # 🔒 Скрываем поля брака, если флаг не установлен
+        if not self.show_marriage_fields:
+            self.fields["marriage_date"].widget = forms.HiddenInput()
+            self.fields["marriage_place"].widget = forms.HiddenInput()
 
     def clean(self):
         cleaned_data = super().clean()

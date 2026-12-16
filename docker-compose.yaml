@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  istok:
+    build: .
+    container_name: istok_local
+    ports:
+      - "8000:8000"
+    volumes:
+      # База данных SQLite (сохраняется между перезапусками)
+      - istok_db:/app/data
+      # Медиа файлы (фотографии)
+      - istok_media:/app/media
+      # Исходный код (для разработки, можно убрать в продакшене)
+      - .:/app
+    environment:
+      - DJANGO_SETTINGS_MODULE=istok_local.settings
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py collectstatic --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+
+volumes:
+  istok_db:
+    driver: local
+  istok_media:
+    driver: local

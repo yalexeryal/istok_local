@@ -75,6 +75,12 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
         self.spouse_of = Person.objects.filter(pk=self.spouse_of_id).first() if self.spouse_of_id else None
         self.child = Person.objects.filter(pk=self.child_id).first() if self.child_id else None
 
+        # 🔒 ИСПРАВЛЕНИЕ: Если пришёл relation=spouse, считаем parent1 супругом
+        if self.parent1 and self.relation == "spouse":
+            self.spouse_of = self.parent1
+
+        self.father = None
+        self.mother = None
         self.father = None
         self.mother = None
 
@@ -126,6 +132,9 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
         kwargs = super().get_form_kwargs()
         kwargs["tree"] = self.tree
         kwargs["user"] = self.request.user
+        # 🔒 Передаём флаг, чтобы форма показала поля брака
+        if self.spouse_of:
+            kwargs["show_marriage_fields"] = True
         return kwargs
 
     def get_context_data(self, **kwargs):
@@ -214,10 +223,13 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
                 user=self.request.user,
                 request=self.request,
             )
+
             if result.success:
                 messages.success(self.request, result.message)
+
             else:
                 errors = result.errors or [result.message]
+
                 for err in errors:
                     messages.error(self.request, err)
 
