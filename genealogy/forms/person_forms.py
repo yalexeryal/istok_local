@@ -33,6 +33,12 @@ class PersonForm(forms.ModelForm):
         ),
     )
 
+    is_deceased = forms.BooleanField(
+        required=False,
+        label="Умер(ла), но точная дата неизвестна",
+        widget=forms.CheckboxInput(attrs={"class": "w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500"}),
+    )
+
     # 🔒 Поля для брака (не сохраняются в модель Person, но передаются в create_spouse_relationship)
     marriage_date = forms.DateField(
         required=False,
@@ -67,6 +73,7 @@ class PersonForm(forms.ModelForm):
             "is_birth_date_approx",
             "death_date",
             "is_death_date_approx",
+            "is_deceased",
             "birth_place",
             "death_place",
             "burial_place",

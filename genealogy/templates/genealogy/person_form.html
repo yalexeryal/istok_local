@@ -180,6 +180,15 @@
                     <div class="flex items-center pt-6">
                         <label class="inline-flex items-center">{{ form.is_death_date_approx }}<span class="ml-2 text-sm text-gray-700">Приблизительная дата</span></label>
                     </div>
+
+                    <!-- 🔒 НОВОЕ: Чекбокс для факта смерти без даты -->
+                    <div class="flex items-center pt-2">
+                        <label class="inline-flex items-center cursor-pointer">
+                            {{ form.is_deceased }}
+                            <span class="ml-2 text-sm text-red-700 font-medium">☠️ Умер(ла), дата неизвестна</span>
+                        </label>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Отметьте, если факт смерти известен, но дата утрачена (например, пропал без вести).</p>
                 </div>
             </div>
 

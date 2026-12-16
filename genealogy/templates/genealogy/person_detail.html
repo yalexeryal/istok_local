@@ -193,17 +193,19 @@
             </div>
             {% endif %}
             <div>
-                <div class="text-sm text-gray-500">Возраст</div>
+                <div class="text-sm text-gray-500">Статус / Возраст</div>
                 <div class="text-base font-medium">
-                    {% if person.age %}
-                    {{ person.age }}
-                    {% if person.is_alive %}
-                    <span class="text-green-600">(жив(а))</span>
+                    {% if person.is_deceased and not person.death_date %}
+                        <span class="text-red-600">† Умер(ла), дата неизвестна</span>
+                    {% elif person.age %}
+                        {{ person.age }}
+                        {% if person.is_alive %}
+                        <span class="text-green-600">(жив(а))</span>
+                        {% else %}
+                        <span class="text-gray-500">(†)</span>
+                        {% endif %}
                     {% else %}
-                    <span class="text-gray-500">(†)</span>
-                    {% endif %}
-                    {% else %}
-                    —
+                        —
                     {% endif %}
                 </div>
             </div>
