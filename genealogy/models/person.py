@@ -26,6 +26,7 @@ class Person(models.Model):
     is_birth_date_approx = models.BooleanField(default=False, verbose_name="Приблизительная дата рождения")
     death_date = models.DateField(blank=True, null=True, verbose_name="Дата смерти")
     is_death_date_approx = models.BooleanField(default=False, verbose_name="Приблизительная дата смерти")
+    is_deceased = models.BooleanField(default=False, verbose_name="Умер(ла) (дата неизвестна)")
     birth_place = models.CharField(max_length=255, blank=True, null=True, verbose_name="Место рождения")
     death_place = models.CharField(max_length=255, blank=True, null=True, verbose_name="Место смерти")
     burial_place = models.CharField(max_length=255, blank=True, null=True, verbose_name="Место захоронения")
@@ -105,8 +106,9 @@ class Person(models.Model):
         return age
 
     @property
-    def is_alive(self) -> bool:
-        return self.death_date is None
+    def is_alive(self):
+        # Если явно указано, что умер, или есть дата смерти — значит, не жив
+        return not (self.is_deceased or self.death_date is not None)
 
     def get_parents(self):
         parent_relationships = self.relationships_to.filter(
