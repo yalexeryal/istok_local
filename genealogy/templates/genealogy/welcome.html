@@ -104,6 +104,8 @@
     </div>
 
     <!-- Тарифы -->
+        {% comment %}
+    <!-- Тарифы (временно скрыто для локальной/MVP версии) -->
     <div class="mb-16">
         <h2 class="text-3xl font-bold text-gray-900 mb-8 text-center">Тарифы</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -139,6 +141,7 @@
             </div>
         </div>
     </div>
+    {% endcomment %}
 
     <!-- Призыв к действию -->
     <div class="text-center bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-12">
@@ -148,7 +151,7 @@
         </p>
         <a href="{% url 'genealogy:register' %}"
            class="inline-block px-8 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition font-medium text-lg">
-            Создать аккаунт бесплатно
+            Создать аккаунт
         </a>
     </div>
 </div>

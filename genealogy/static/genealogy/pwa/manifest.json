@@ -1,23 +1,23 @@
 {
+  "id": "/",
   "name": "Исток — Генеалогическое приложение",
   "short_name": "Исток",
-  "description": "Локальное приложение для ведения родового дерева",
+  "description": "Ведение генеалогического дерева с учётом 152-ФЗ",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f9fafb",
   "theme_color": "#2563eb",
+  "orientation": "any",
   "icons": [
     {
       "src": "/static/genealogy/pwa/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
       "src": "/static/genealogy/pwa/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ]
 }
