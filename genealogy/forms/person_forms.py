@@ -216,17 +216,27 @@ class PersonForm(forms.ModelForm):
         birth_place = cleaned_data.get("birth_place")
         death_date = cleaned_data.get("death_date")
 
+        # Сбрасываем флаги дубликатов
+        self.exact_duplicate = None
+        self.duplicates_found = []
+
         if first_name and self.tree:
             queryset = Person.objects.filter(first_name=first_name, last_name=last_name or "", tree=self.tree)
             if self.instance.pk:
                 queryset = queryset.exclude(pk=self.instance.pk)
 
-            exact_dup = queryset.first()
-            if exact_dup:
-                self.exact_duplicate = exact_dup
+            # 1. Ищем ТОЧНЫЙ дубликат (Имя + Фамилия + (Дата рождения ИЛИ Девичья фамилия))
+            for person in queryset:
+                if (birth_date and person.birth_date == birth_date) or (
+                    maiden_name and person.maiden_name == maiden_name
+                ):
+                    self.exact_duplicate = person
+                    break
 
+            # 2. Ищем просто похожих (для информации, НЕ блокирует сохранение!)
             self.duplicates_found = self._find_duplicates(first_name, middle_name, last_name, birth_date, birth_place)
 
+        # Стандартные проверки
         if birth_date and death_date and death_date < birth_date:
             raise ValidationError({"death_date": "Дата смерти не может быть раньше даты рождения."})
 

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Istok",
+  "version": "0.1.0",
+  "identifier": "ru.istok.app",
+  "build": {
+    "frontendDist": "../staticfiles",
+    "devUrl": "http://localhost:8001",
+    "beforeDevCommand": "uv run python manage.py runserver 0.0.0.0:8001",
+    "beforeBuildCommand": "uv run python manage.py collectstatic --noinput"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Исток — Генеалогическое приложение",
+        "width": 1200,
+        "height": 800,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

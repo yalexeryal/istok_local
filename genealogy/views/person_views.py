@@ -172,20 +172,18 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
         return context
 
     def form_valid(self, form):
-        has_exact_duplicate = form.exact_duplicate is not None
-        has_similar_duplicates = len(form.duplicates_found) > 0
-
-        if (has_exact_duplicate or has_similar_duplicates) and not self.request.POST.get("force_create"):
+        # 🔒 Блокируем ТОЛЬКО если это 100% точный дубликат и пользователь не нажал "force_create"
+        if form.exact_duplicate and not self.request.POST.get("force_create"):
             context = self.get_context_data(form=form)
             context["exact_duplicate"] = form.exact_duplicate
             context["duplicates_found"] = form.duplicates_found
             return self.render_to_response(context)
 
+        # Если точного дубликата нет, форма валидна, и мы сохраняем её!
         response = super().form_valid(form)
         person = self.object
 
         # === ЛОГИРОВАНИЕ: создание персоны ===
-
         log_action(
             tree=self.tree,
             user=self.request.user,
@@ -209,8 +207,7 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
             if result.success:
                 messages.success(self.request, result.message)
             else:
-                errors = result.errors or [result.message]
-                for err in errors:
+                for err in result.errors or [result.message]:
                     messages.error(self.request, err)
 
         elif self.spouse_of:
@@ -223,14 +220,10 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
                 user=self.request.user,
                 request=self.request,
             )
-
             if result.success:
                 messages.success(self.request, result.message)
-
             else:
-                errors = result.errors or [result.message]
-
-                for err in errors:
+                for err in result.errors or [result.message]:
                     messages.error(self.request, err)
 
         elif self.parent1 and self.relation in ("father", "mother"):
@@ -245,8 +238,7 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
             if result.success:
                 messages.success(self.request, result.message)
             else:
-                errors = result.errors or [result.message]
-                for err in errors:
+                for err in result.errors or [result.message]:
                     messages.error(self.request, err)
 
         elif self.child:
@@ -260,10 +252,8 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
             if result.success:
                 messages.success(self.request, result.message)
             else:
-                errors = result.errors or [result.message]
-                for err in errors:
+                for err in result.errors or [result.message]:
                     messages.error(self.request, err)
-
         else:
             messages.success(self.request, f'Персона "{person.full_name_display}" успешно создана.')
 
