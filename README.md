@@ -55,8 +55,9 @@
 |-----------|------------|------------|
 | Backend | Django 5.1 | Веб-фреймворк, ORM, маршрутизация |
 | Язык | Python 3.12+ | Основной язык разработки |
-| База данных | SQLite | Локальное хранение данных |
-| Изображения | Pillow | Обработка и масштабирование фотографий |
+| База данных|SQLite|Локальное хранение данных|
+| Desktop-приложение|Tauri 2.x + Rust|Нативное окно Windows/macOS/Linux|
+| Изображения|Pillow|Обработка и масштабирование фотографий|
 | PDF-генерация | xhtml2pdf + ReportLab | Экспорт отчётов с поддержкой кириллицы |
 | Конфигурация | python-dotenv | Управление переменными окружения |
 | Контейнеризация | Docker + Docker Compose | Изолированный запуск без настройки окружения |
@@ -65,7 +66,33 @@
 
 ---
 
-## 📦 Установка и запуск
+📦 Установка и запуск
+
+### Вариант 0: Desktop-приложение (Tauri)
+
+#### Нативное окно без адресной строки браузера. Размер установщика ~3 МБ.
+
+**Сборка из исходников:**
+```bash
+# 1. Установить Rust
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# 2. Установить Tauri CLI
+cargo install tauri-cli --version "^2"
+
+# 3. Собрать desktop-приложение
+cargo tauri build
+```
+#### Установщик будет в папке:
+- Windows: src-tauri/target/release/bundle/nsis/Istok_0.1.0_x64-setup.exe
+- macOS: src-tauri/target/release/bundle/dmg/Istok_0.1.0_x64.dmg
+- Linux: src-tauri/target/release/bundle/deb/istok_0.1.0_amd64.deb
+
+#### Запуск в режиме разработки:
+```bash
+cargo tauri dev
+```
+#### 📖 Подробная инструкция: docs/TAURI_SETUP.md
 
 ### Вариант 1: Быстрый старт через Docker (рекомендуется)
 
@@ -185,6 +212,11 @@ DJANGO_CSRF_TRUSTED_ORIGINS=http://*:*
 
 ```
 istok_local/
+├── src-tauri/                  # Desktop-приложение (Tauri + Rust)
+│   ├── src/main.rs             # Точка входа Rust-приложения
+│   ├── icons/                  # Иконки приложения
+│   ├── Cargo.toml              # Зависимости Rust
+│   └── tauri.conf.json         # Конфигурация Tauri
 ├── genealogy/                  # Основное приложение
 │   ├── models/                 # Модели данных (Person, Tree, Event, ...)
 │   ├── views/                  # Представления (views)
@@ -279,6 +311,7 @@ python manage.py createsuperuser
 Подробная документация находится в каталоге [`docs/`](docs/):
 
 - [**INSTALL.md**](docs/INSTALL.md) — подробная инструкция по установке и запуску
+- [**TAURI_SETUP.md**](docs/TAURI_SETUP.md) — настройка desktop-приложения (Tauri)
 - [**user_guide.md**](docs/user_guide.md) — руководство пользователя
 - [**dev_guide.md**](docs/dev_guide.md) — руководство для разработчиков
 
