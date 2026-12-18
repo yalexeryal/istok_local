@@ -7,9 +7,9 @@ echo ========================================
 echo.
 
 :: Проверяем, не занят ли порт 8000
-netstat -ano | findstr :8000 >nul
+netstat -ano | findstr :8001 >nul
 if %errorlevel% equ 0 (
-    echo [!] ВНИМАНИЕ: Порт 8000 уже занят!
+    echo [!] ВНИМАНИЕ: Порт 8001 уже занят!
     echo [!] Возможно, сервер уже запущен в другом окне.
     echo.
     echo Хотите закрыть старый процесс и запустить заново?
@@ -17,7 +17,7 @@ if %errorlevel% equ 0 (
     pause >nul
     
     :: Находим и убиваем процесс на порту 8000
-    for /f "tokens=5" %%a in ('netstat -ano ^| findstr :8000 ^| findstr LISTENING') do (
+    for /f "tokens=5" %%a in ('netstat -ano ^| findstr :8001 ^| findstr LISTENING') do (
         echo Закрываю старый процесс PID: %%a
         taskkill /F /PID %%a >nul 2>&1
     )
@@ -29,7 +29,7 @@ echo Не закрывайте это окно, пока работаете с �
 echo.
 
 :: Запускаем Django-сервер в фоне
-start /B uv run python manage.py runserver 0.0.0.0:8000
+start /B uv run python manage.py runserver 0.0.0.0:8001
 
 :: Ждём 3 секунды, пока сервер запустится
 echo Ожидание запуска сервера...
@@ -37,11 +37,11 @@ timeout /t 3 /nobreak >nul
 
 :: Открываем браузер с PWA
 echo Открываю приложение...
-start http://localhost:8000
+start http://localhost:8001
 
 echo.
 echo ========================================
-echo   Сервер запущен на http://localhost:8000
+echo   Сервер запущен на http://localhost:8001
 echo   Чтобы остановить - закройте это окно
 echo ========================================
 echo.

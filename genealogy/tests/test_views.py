@@ -274,14 +274,20 @@ class PersonCRUDViewsTest(TestCase):
         self.assertEqual(Person.objects.filter(first_name="Пётр").count(), 1)
 
     def test_create_person_duplicate_forbidden(self) -> None:
-        """Тест: при создании дубликата показывается предупреждение, а не ошибка валидации."""
-        # ВАЖНО: нужно залогиниться, иначе будет редирект на страницу входа!
+        """Тест: при создании точного дубликата (имя+фамилия+дата) показывается предупреждение."""
         self.client.login(username="testuser", password="pass123")
-        Person.objects.create(first_name="Иван", last_name="Иванов", gender=GenderEnum.MALE, tree=self.tree)
+        Person.objects.create(
+            first_name="Иван",
+            last_name="Иванов",
+            gender=GenderEnum.MALE,
+            birth_date="1990-01-15",
+            tree=self.tree,
+        )
         data = {
             "first_name": "Иван",
             "last_name": "Иванов",
             "gender": GenderEnum.MALE,
+            "birth_date": "1990-01-15",
         }
         response = self.client.post(reverse("genealogy:person_create", args=[self.tree.pk]), data)
         self.assertEqual(response.status_code, 200)

@@ -50,12 +50,19 @@ class PersonFormTest(TestCase):
         self.assertIn("gender", form.errors)
 
     def test_unique_name_in_tree(self) -> None:
-        """Тест: форма предупреждает о дубликате, но остаётся валидной для принудительного создания."""
-        Person.objects.create(first_name="Иван", last_name="Иванов", gender=GenderEnum.MALE, tree=self.tree)
+        """Тест: форма предупреждает о точном дубликате (имя+фамилия+дата рождения)."""
+        Person.objects.create(
+            first_name="Иван",
+            last_name="Иванов",
+            gender=GenderEnum.MALE,
+            birth_date="1990-01-15",
+            tree=self.tree,
+        )
         data = {
             "first_name": "Иван",
             "last_name": "Иванов",
             "gender": GenderEnum.MALE,
+            "birth_date": "1990-01-15",
         }
         form = PersonForm(data=data, tree=self.tree, user=self.user)
         self.assertTrue(form.is_valid())
